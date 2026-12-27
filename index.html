@@ -298,6 +298,7 @@ const setMode = m => {
   $('#lanterns').classList.toggle('away', m === 'title' || m === 'result');
 };
 const say = t => { $('#tip').textContent = t; };
+const painted = () => daruma.el.classList.contains('painted');
 const face = f => { if (daruma.el.dataset.face !== f) daruma.el.dataset.face = f; };
 function hud() { $('#score').textContent = score; $('#level').textContent = level; $('#best').textContent = Math.max(best, score); }
 function lamps(n) { document.querySelectorAll('.lantern').forEach((l, i) => l.classList.toggle('lit', i < n)); }
@@ -365,6 +366,11 @@ function impact() {
     call(combo > 1 ? `お見事！×${combo}` : 'お見事！', 'perfect');
   } else { shake = good ? 4 : 7; call(good ? 'よし' : 'おっと！'); if (!good) se.creak(); }
   say('');
+  // 初回は1段目から記録更新になってしまうので、結果の画面で目を入れる
+  if (best > 0 && score > best && !painted()) {
+    daruma.el.classList.add('painted');
+    call('新記録！', 'perfect'); se.paint(); confetti(80);
+  }
 }
 function topple() {
   setMode('fall');
@@ -387,7 +393,10 @@ function finish() {
   $('#result').hidden = false;
   $('#live').textContent = `終わり。${score}段。${$('#r-body').textContent}`;
   hud();
-  if (record) { daruma.el.classList.add('painted'); face('calm'); se.paint(); confetti(110); }
+  if (record) {
+    face('calm');
+    if (!painted()) { daruma.el.classList.add('painted'); se.paint(); confetti(110); }
+  }
   $('#again').focus({ preventScroll: true });
 }
 
