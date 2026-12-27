@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17163a">
+<title>だるま落とし</title>
+<style>
+:root{
+  --night:#17163a; --plum:#5a2a5e; --glow:#f08a4b;
+  --felt:#c8281e; --feltD:#8f1714; --gold:#f7c041; --paper:#fff6e3; --ink:#241318;
+  --font:"Hiragino Maru Gothic ProN","Zen Maru Gothic","BIZ UDPGothic","Yu Gothic",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:linear-gradient(var(--night),var(--plum) 58%,var(--glow) 82%);color:var(--paper);
+  font-family:var(--font);font-weight:700;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#stage,#fx{position:fixed;inset:0;width:100%;height:100%}
+#stage{cursor:pointer}
+#fx{pointer-events:none}
+.hud{position:fixed;top:max(12px,env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:flex-start;gap:14px;pointer-events:none}
+.hud b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.hud small{font-size:13px;display:block;margin-bottom:4px}
+.hud .best{margin-left:auto;text-align:right}
+.hud .best b{font-size:22px}
+#sound{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:2px solid var(--paper);background:#17163acc;color:var(--paper);cursor:pointer;padding:9px}
+#sound svg{display:block;width:100%;height:100%}
+#sound[aria-pressed=false] .on,#sound[aria-pressed=true] .off{display:none}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+
+/* 判定の文字 */
+#call{position:fixed;left:0;right:0;top:19%;text-align:center;pointer-events:none;font-weight:900;font-size:clamp(44px,13vmin,92px);line-height:1.1;
+  color:var(--paper);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
+#call span{display:inline-block}
+#call .perfect{color:var(--gold)}
+#call .big{color:#ff6a4d}
+#tip{position:fixed;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;font-size:clamp(14px,2.3vmin,18px);line-height:1.5;text-wrap:balance;word-break:auto-phrase;pointer-events:none}
+
+.panel{position:fixed;inset:0;display:grid;place-content:start center;justify-items:center;gap:14px;text-align:center;padding:13vh 20px 0;pointer-events:none}
+.panel[hidden]{display:none}
+.panel h1,.panel h2{font-weight:900;line-height:1.1;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
+.panel h1{font-size:clamp(52px,14vmin,104px);color:var(--paper)}
+.panel h1 em{font-style:normal;color:#ff5a40}
+.panel h2{font-size:clamp(40px,11vmin,76px);color:var(--gold)}
+.panel p{font-size:17px;line-height:1.6;text-shadow:0 1px 6px #17163a}
+.btn{pointer-events:auto;font:900 21px var(--font);color:var(--ink);background:var(--gold);border:3px solid var(--ink);border-radius:999px;padding:13px 38px;box-shadow:0 5px 0 var(--ink);cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* 提灯は、その面で抜いた段の数だけ灯る */
+#lanterns{transition:opacity .3s}
+#lanterns.away{opacity:0}
+.lantern .body{fill:#6b4a5c;transition:fill .15s}
+.lantern .halo{opacity:0;transition:opacity .3s}
+.lantern .rib{stroke:#4c3346}
+.lantern.lit .body{fill:#ffb84a}
+.lantern.lit .halo{opacity:.4}
+.lantern.lit .rib{stroke:#d9782a}
+
+/* だるまの表情 */
+.daruma .f{display:none}
+.daruma[data-face=calm] .f-calm,.daruma[data-face=worry] .f-worry,.daruma[data-face=dot] .f-dot,
+.daruma[data-face=happy] .f-happy,.daruma[data-face=ko] .f-ko{display:inline}
+.daruma .wish{display:none}
+.daruma.painted .wish{display:inline}
+</style>
+</head>
+<body>
+<svg id="stage" viewBox="0 0 400 640" aria-label="だるま落としの舞台" role="img">
+  <g id="far"></g>
+  <g id="lanterns"></g>
+  <g id="tower"></g>
+  <g id="hammer">
+    <path d="M-5-150H5L6 0H-6Z" fill="#e0ad6b"/><path d="M1-150H5L6 0H1Z" fill="#b57a3c"/>
+    <rect x="-36" y="-21" width="72" height="42" rx="7" fill="#c98a48"/>
+    <path d="M-36 6H36V14Q36 21 29 21H-29Q-36 21-36 14Z" fill="#94592a"/>
+    <path d="M-25-21V21M25-21V21" stroke="#6d3c1a" stroke-width="5"/>
+  </g>
+  <g id="loose"></g>
+  <g id="meter" transform="translate(200 556)"></g>
+</svg>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="hud">
+  <div><small>抜いた段</small><b id="score">0</b></div>
+  <div><small>面</small><b id="level">1</b></div>
+  <div class="best"><small>最高記録</small><b id="best">0</b></div>
+  <button id="sound" type="button" aria-label="音" aria-pressed="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9.5v5h3.5l4.5 4v-13l-4.500 4Z" fill="currentColor"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.200a8 8 0 0 1 0 11.600"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>
+  </button>
+</div>
+<div id="call" aria-hidden="true"></div>
+<p id="tip"></p>
+
+<section class="panel" id="title">
+  <h1><em>だるま</em>落とし</h1>
+  <button class="btn" type="button" id="start">はじめる</button>
+</section>
+<section class="panel" id="result" hidden>
+  <h2 id="r-head"></h2><p id="r-body"></p>
+  <button class="btn" type="button" id="again">もう一度</button>
+</section>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const svg = (tag, attrs = {}, html = '') => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.innerHTML = html;
+  return el;
+};
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('daruma.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('daruma.' + k, JSON.stringify(v)); } catch {} },
+};
+
+/* ---------- 寸法と難しさ ---------- */
+const CX = 200, GROUND = 480, BW = 144, BH = 42, DH = 124, GRAVITY = 2600;
+const LIMIT = 15;
+const HEAD_X = 90, HANDLE = 150, REST = 42;
+const period = lv => Math.max(.95, 2.3 * .87 ** (lv - 1));
+const sweet = lv => Math.max(.07, .13 - .01 * (lv - 1));
+const GOOD = .36;
+const COLORS = [['#e8453a', '#ab2620'], ['#f5b833', '#c4811a'], ['#48a868', '#28734a'], ['#3d86cc', '#235a94'], ['#8f5cb8', '#613a85']];
+
+/* ---------- 絵 ---------- */
+const blockArt = ([c, d]) => `
+  <path d="M-66-21H66Q74 0 66 21H-66Q-74 0-66-21Z" fill="${c}"/>
+  <path d="M38-21H66Q74 0 66 21H28Q42 0 38-21Z" fill="${d}"/>
+  <path d="M-66-21H66L68-14H-68Z" fill="#fff" opacity=".28"/>
+  <path d="M-58-6Q-61 2-58 10" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".45"/>`;
+
+const eye = (x, inner) => `<circle cx="${x}" cy="-10" r="14" fill="#fff"/>${inner}`;
+const darumaArt = `
+  <path d="M0-62C42-62 62-32 62 6 62 42 42 62 0 62-42 62-62 42-62 6-62-32-42-62 0-62Z" fill="#dd3527"/>
+  <path d="M34-50C54-38 62-16 62 6 62 42 42 62 0 62-16 62-29 59-39 53 20 58 48 14 34-50Z" fill="#9f1d18" opacity=".6"/>
+  <path d="M-34-40Q-24-51-8-53" stroke="#ff9a80" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <path d="M0-40C16-46 46-38 46-8 46 16 26 25 0 25-26 25-46 16-46-8-46-38-16-46 0-40Z" fill="#ffe4c4"/>
+  <path d="M-42-22C-38-38-18-40-5-27-18-30-28-28-34-17ZM42-22C38-38 18-40 5-27 18-30 28-28 34-17Z" fill="#241318"/>
+  <path d="M-4 9C-16 4-28 8-36 18-24 14-14 20-3 14ZM4 9C16 4 28 8 36 18 24 14 14 20 3 14Z" fill="#241318"/>
+  <path d="M0-6Q-7 5 0 6 7 5 0-6Z" fill="#e39a6c"/>
+  <g class="f f-calm">${eye(-20, '<circle cx="-19" cy="-9" r="8" fill="#241318"/><circle cx="-16" cy="-12" r="2.600" fill="#fff"/>')}${eye(20, '<g class="wish"><circle cx="19" cy="-9" r="8" fill="#241318"/><circle cx="22" cy="-12" r="2.600" fill="#fff"/></g>')}
+    <path d="M-6 17Q0 21 6 17" stroke="#b3261c" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+  <g class="f f-worry">${eye(-20, '<circle cx="-20" cy="-6" r="5.500" fill="#241318"/>')}${eye(20, '<g class="wish"><circle cx="20" cy="-6" r="5.500" fill="#241318"/></g>')}
+    <path d="M-8 19q4-5 8 0t8 0" stroke="#b3261c" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M48-42q-9 14 0 16 9-2 0-16Z" fill="#8fd8f2"/></g>
+  <g class="f f-dot">${eye(-20, '<circle cx="-20" cy="-10" r="2.600" fill="#241318"/>')}${eye(20, '<circle class="wish" cx="20" cy="-10" r="2.600" fill="#241318"/>')}
+    <ellipse cx="0" cy="18" rx="7" ry="6" fill="#7c1712"/><path d="M48-42q-9 14 0 16 9-2 0-16ZM-50-34q-9 14 0 16 9-2 0-16Z" fill="#8fd8f2"/></g>
+  <g class="f f-happy"><path d="M-31-7q11-14 22 0M9-7q11-14 22 0" stroke="#241318" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M-9 14Q0 28 9 14Z" fill="#7c1712"/></g>
+  <g class="f f-ko"><path d="M-28-18l16 16M-12-18l-16 16M12-18l16 16M28-18l-16 16" stroke="#241318" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-8 20Q0 13 8 20" stroke="#b3261c" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+  <path d="M-42 36Q-22 50-15 33M42 36Q22 50 15 33M-11 45Q0 57 11 45" stroke="#f7c041" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+
+function drawScene() {
+  // 横長の画面でも端が切れないよう、viewBox の外まで描いておく
+  let hills = '', lights = '', seed = 7;
+  const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let x = -1800; x < 2200; x += 190) {
+    const h = 60 + r() * 60;
+    hills += `<path d="M${x} 480V${480 - h}L${x + 12} ${466 - h}H${x + 140}L${x + 152} ${480 - h}V480Z"/><path d="M${x - 14} ${482 - h}L${x + 14} ${450 - h}H${x + 138}L${x + 166} ${482 - h}Z"/>`;
+    lights += `<rect x="${x + 22}" y="${494 - h}" width="108" height="${h - 14}" fill="#ffb04a" opacity="${(.35 + r() * .4).toFixed(2)}"/>`;
+  }
+  let stars = '';
+  for (let i = 0; i < 90; i++) stars += `<circle cx="${(-1500 + r() * 3400).toFixed()}" cy="${(-200 + r() * 420).toFixed()}" r="${(.8 + r() * 1.5).toFixed(1)}"/>`;
+  $('#far').innerHTML = `<g fill="#fff6e3" opacity=".7">${stars}</g><g fill="#2b1a3f">${hills}</g>${lights}
+    <rect x="-3000" y="${GROUND}" width="6400" height="3000" fill="#c8281e"/>
+    <rect x="-3000" y="${GROUND + 34}" width="6400" height="3000" fill="#8f1714"/>
+    <rect x="-3000" y="${GROUND + 34}" width="6400" height="6" fill="#f7c041"/>
+    <ellipse id="shade" cx="200" cy="${GROUND + 5}" rx="88" ry="9" fill="#5e0d0b" opacity=".55"/>`;
+  $('#lanterns').innerHTML = '<path d="M-3000 40H-20Q200 130 420 40H3400" stroke="#241318" stroke-width="3" fill="none"/>' +
+    [0, 1, 2, 3, 4].map(i => {
+      const x = 48 + i * 76, y = [66, 80, 85, 80, 66][i];
+      return `<g class="lantern" transform="translate(${x} ${y})"><circle class="halo" cy="24" r="42" fill="#ffb84a"/><path d="M-9 0H9V6H-9ZM-9 42H9V48H-9Z" fill="#241318"/><ellipse class="body" cy="24" rx="20" ry="19"/><path class="rib" d="M-17 14Q0 19 17 14M-20 24Q0 29 20 24M-17 34Q0 39 17 34" fill="none" stroke-width="1.800"/></g>`;
+    }).join('');
+}
+
+/* ---------- 音 ---------- */
+let ac, out, noiseBuf, soundOn = store.get('sound', true);
+function wakeAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  const comp = ac.createDynamicsCompressor();
+  out = ac.createGain();
+  out.gain.value = soundOn ? .8 : 0;
+  out.connect(comp).connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function envelope(t, dur, vol) {
+  const g = ac.createGain();
+  g.gain.setValueAtTime(1e-4, t);
+  g.gain.linearRampToValueAtTime(vol, t + .004);
+  g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+  g.connect(out);
+  return g;
+}
+function tone(type, f0, f1, dur, vol, at = 0) {
+  if (!ac) return;
+  const t = ac.currentTime + at, o = ac.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  o.connect(envelope(t, dur, vol));
+  o.start(t); o.stop(t + dur + .02);
+}
+function noise(dur, vol, type, freq, at = 0) {
+  if (!ac) return;
+  const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter();
+  s.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
+  s.connect(f).connect(envelope(t, dur, vol));
+  s.start(t, Math.random() * .5); s.stop(t + dur + .02);
+}
+const SCALE = [0, 2, 5, 7, 9];
+const note = i => 523.25 * 2 ** ((SCALE[i % 5] + 12 * Math.floor(i / 5)) / 12);
+const se = {
+  swing: () => noise(.09, .16, 'bandpass', 1500),
+  hit: () => { tone('sine', 900, 620, .1, .4); tone('triangle', 340, 150, .12, .5); noise(.04, .4, 'highpass', 2200); },
+  perfect(n) {
+    const f = note(Math.min(n, 12));
+    tone('sine', f, f, .55, .26, .03); tone('sine', f * 2.01, f * 2, .35, .11, .03); tone('sine', f * 1.5, f * 1.5, .5, .14, .1);
+  },
+  land: v => { tone('sine', 420, 260, .08, .3 * v); tone('sine', 150, 70, .12, .4 * v); },
+  creak: () => { tone('sawtooth', 200, 250, .13, .05); tone('sawtooth', 240, 185, .15, .05, .16); },
+  don: (at = 0) => { tone('sine', 160, 52, .5, .8, at); noise(.06, .3, 'lowpass', 900, at); },
+  clear: () => { [0, 2, 3, 5].forEach((n, i) => { const f = note(n); tone('triangle', f, f, .3, .22, i * .1); }); se.don(.4); },
+  paint: () => { [0, 3, 4, 7].forEach((n, i) => { const f = note(n + 2); tone('sine', f, f, .7, .2, i * .09); }); se.don(.36); },
+};
+
+/* ---------- 粒の描画（座標は舞台の SVG と同じ） ---------- */
+const cv = $('#fx'), ctx = cv.getContext('2d');
+let view = { l: 0, r: 400, t: 0, b: 640 }, bits = [];
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(innerWidth / 400, innerHeight / 640);
+  const ox = (innerWidth - 400 * k) / 2, oy = (innerHeight - 640 * k) / 2;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  ctx.setTransform(k * dpr, 0, 0, k * dpr, ox * dpr, oy * dpr);
+  view = { l: -ox / k, r: 400 + ox / k, t: -oy / k, b: 640 + oy / k };
+}
+const bit = b => { if (!calm.matches) bits.push({ t: 0, vx: 0, vy: 0, g: 0, a: 0, w: 0, ...b }); };
+function dust(x, y, n = 8, s = 1) {
+  for (let i = 0; i < n; i++) bit({ kind: 'dust', x: x + rnd(-60, 60) * s, y, vx: rnd(-110, 110) * s, vy: rnd(-50, -5), size: rnd(4, 10) * s, life: rnd(.3, .6), color: '#ffdcb0' });
+}
+function chips(x, y, n, colors) {
+  for (let i = 0; i < n; i++) bit({ kind: 'rect', x, y: y + rnd(-14, 14), vx: rnd(60, 620), vy: rnd(-520, -40), g: 1300, a: rnd(0, 6), w: rnd(-16, 16), size: rnd(5, 11), life: rnd(.5, .9), color: colors[i % colors.length] });
+}
+function confetti(n) {
+  for (let i = 0; i < n; i++) bit({ kind: 'paper', x: rnd(view.l, view.r), y: view.t - rnd(10, 260), vx: rnd(-25, 25), vy: rnd(150, 270), a: rnd(0, 6), w: rnd(-5, 5), size: rnd(7, 12), life: 5, color: COLORS[i % 5][0] });
+}
+function rays(x, y) {
+  bit({ kind: 'rays', x, y, life: .38, lines: Array.from({ length: 30 }, (_, i) => [i / 30 * Math.PI * 2 + rnd(-.06, .06), rnd(.012, .04), rnd(130, 210)]) });
+}
+function drawBits(dt) {
+  ctx.clearRect(view.l, view.t, view.r - view.l, view.b - view.t);
+  bits = bits.filter(b => (b.t += dt) < b.life && b.y < view.b + 40);
+  for (const b of bits) {
+    const p = b.t / b.life;
+    b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
+    ctx.fillStyle = b.color || '#fff6e3';
+    ctx.globalAlpha = b.kind === 'paper' ? 1 : 1 - p * p;
+    if (b.kind === 'dust') { ctx.beginPath(); ctx.arc(b.x, b.y, b.size * (.6 + p), 0, 7); ctx.fill(); }
+    else if (b.kind === 'rays') {
+      const R = Math.hypot(view.r - view.l, view.b - view.t);
+      ctx.globalAlpha = .8 * (1 - p);
+      for (const [a, w, s] of b.lines) {
+        const q = s * (1 + p * .7);
+        ctx.beginPath(); ctx.moveTo(b.x + Math.cos(a) * q, b.y + Math.sin(a) * q);
+        ctx.lineTo(b.x + Math.cos(a - w) * R, b.y + Math.sin(a - w) * R); ctx.lineTo(b.x + Math.cos(a + w) * R, b.y + Math.sin(a + w) * R); ctx.fill();
+      }
+    } else {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+      if (b.kind === 'paper') ctx.scale(Math.cos(b.a * 2.3), 1);
+      ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2); ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- 状態 ---------- */
+// mode: title / build（積み上げ中）/ aim（ねらい中）/ swing（木槌を振って塔が落ち着くまで）/ clear / fall / result
+let mode = 'title', items = [], loose = [], level = 1, score = 0, combo = 0, best = store.get('best', 0);
+let lean = 0, shown = 0, leanV = 0, phase = 0, marker = -1, swing = null, clock = 0, modeAt = 0;
+let freeze = 0, shake = 0, daruma, tipLean = store.get('tipLean', false);
+
+const setMode = m => {
+  mode = m; modeAt = clock;
+  // 題名と結果の文字が提灯に重なって読みにくくなるのを避ける
+  $('#lanterns').classList.toggle('away', m === 'title' || m === 'result');
+};
+const say = t => { $('#tip').textContent = t; };
+const face = f => { if (daruma.el.dataset.face !== f) daruma.el.dataset.face = f; };
+function hud() { $('#score').textContent = score; $('#level').textContent = level; $('#best').textContent = Math.max(best, score); }
+function lamps(n) { document.querySelectorAll('.lantern').forEach((l, i) => l.classList.toggle('lit', i < n)); }
+function call(text, cls = '') {
+  const el = document.createElement('span');
+  el.textContent = text; el.className = cls;
+  $('#call').replaceChildren(el);
+  const frames = calm.matches ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }]
+    : [{ transform: 'scale(2.4) rotate(-9deg)', opacity: 0 }, { transform: 'scale(.94) rotate(-4deg)', opacity: 1, offset: .16 }, { transform: 'scale(1) rotate(-4deg)', opacity: 1, offset: .75 }, { transform: 'scale(1.08) rotate(-4deg)', opacity: 0 }];
+  el.animate(frames, { duration: cls ? 900 : 620, easing: 'ease-out' }).finished.then(() => el.remove(), () => {});
+}
+
+function drawMeter() {
+  const s = sweet(level) * 150, g = GOOD * 150;
+  $('#meter').innerHTML = `<rect x="-160" y="-15" width="320" height="30" rx="15" fill="#241318"/>
+    <rect x="${-g}" y="-10" width="${g * 2}" height="20" fill="#48a868"/><rect x="${-s}" y="-15" width="${s * 2}" height="30" fill="#f7c041"/>
+    <g id="mark"><path d="M0-12L-12-31H12Z" fill="#fff6e3" stroke="#241318" stroke-width="3" stroke-linejoin="round"/><rect x="-3" y="-15" width="6" height="30" rx="3" fill="#fff6e3" stroke="#241318" stroke-width="1.500"/></g>`;
+}
+
+/* 積み木は空から降らせ、だるまは一度跳び上がって最後に乗る */
+function build() {
+  setMode('build');
+  lean = 0; phase = 0; marker = -1;
+  drawMeter(); lamps(0); face('happy');
+  daruma.vy = 0;
+  if (daruma.y < 700) daruma.vy = 1750;
+  const blocks = COLORS.map((c, i) => ({ el: svg('g', {}, blockArt(c)), h: BH, y: 760 + i * 130, vy: -200, c, rest: false }));
+  blocks.forEach(b => $('#tower').append(b.el));
+  items = [...blocks, daruma];
+  daruma.rest = false;
+}
+function newGame() {
+  $('#title').hidden = $('#result').hidden = true;
+  loose.forEach(b => b.el.remove());
+  items.forEach(b => b.el.remove());
+  loose = []; bits = []; level = 1; score = 0; combo = 0; shown = leanV = 0;
+  daruma = { el: svg('g', { class: 'daruma', 'data-face': 'calm' }, darumaArt), h: DH, y: 1500, vy: 0, rest: false, main: true };
+  $('#tower').append(daruma.el);
+  hud(); build();
+  say('目印が中央に来たら、画面を押すかスペースキーで叩きます');
+  se.don();
+}
+
+function strike() {
+  if (mode !== 'aim') return;
+  setMode('swing');
+  swing = { t: 0, err: marker, done: false };
+  se.swing();
+}
+function impact() {
+  const e = swing.err, a = Math.abs(e), hit = items.shift();
+  const perfect = a <= sweet(level), good = a <= GOOD, y = GROUND - BH / 2;
+  score++;
+  combo = perfect ? combo + 1 : 0;
+  // ずれた向きに傾きを足すので、傾きと逆側をねらえば立て直せる
+  lean = perfect ? lean * .45 : lean + Math.sign(e) * a ** 1.3 * (13 + level * .7);
+  leanV += perfect ? rnd(-14, 14) : Math.sign(e) * 90 * a;
+  $('#loose').append(hit.el);
+  loose.push({ el: hit.el, x: CX, y, a: 0, vx: perfect ? 1250 : 820 - 300 * a, vy: perfect ? -330 : -190, w: perfect ? 15 : 7, hw: 68, hh: 21, out: true });
+  items.forEach(b => { b.rest = false; });
+  se.hit(); hud(); lamps(5 - (items.length - 1));
+  chips(CX - 70, y, perfect ? 20 : 9, ['#e0ad6b', '#fff6e3', hit.c[0]]);
+  if (perfect) {
+    se.perfect(combo); rays(CX, y); freeze = calm.matches ? 0 : .085; shake = 9;
+    call(combo > 1 ? `お見事！×${combo}` : 'お見事！', 'perfect');
+  } else { shake = good ? 4 : 7; call(good ? 'よし' : 'おっと！'); if (!good) se.creak(); }
+  say('');
+}
+function topple() {
+  setMode('fall');
+  const dir = Math.sign(lean) || 1, ang = shown * Math.PI / 180;
+  for (const b of items) {
+    const h = b.y + b.h / 2;
+    $('#loose').append(b.el);
+    loose.push({ el: b.el, x: CX + Math.sin(ang) * h, y: GROUND - Math.cos(ang) * h, a: ang, vx: dir * (30 + h * 1.05), vy: -rnd(0, 90), w: dir * rnd(1.5, 4), hw: b.main ? 60 : 68, hh: b.main ? 60 : 21, main: b.main, dir });
+  }
+  items = [];
+  face('ko'); call('ああっ！', 'big'); se.creak();
+  shake = 10;
+}
+function finish() {
+  setMode('result');
+  const record = score > best;
+  if (record) { best = score; store.set('best', best); }
+  $('#r-head').textContent = `${score}段`;
+  $('#r-body').textContent = record ? '新記録！ だるまに目が入りました' : `最高記録は ${best}段`;
+  $('#result').hidden = false;
+  $('#live').textContent = `終わり。${score}段。${$('#r-body').textContent}`;
+  hud();
+  if (record) { daruma.el.classList.add('painted'); face('calm'); se.paint(); confetti(110); }
+  $('#again').focus({ preventScroll: true });
+}
+
+/* ---------- 毎フレーム ---------- */
+function stepTower(dt) {
+  let floor = 0;
+  for (const b of items) {
+    if (!b.rest) {
+      b.vy -= GRAVITY * dt; b.y += b.vy * dt;
+      if (b.y <= floor && b.vy <= 0) {
+        const v = -b.vy;
+        b.y = floor;
+        if (v > 260) {
+          b.vy = v * .16;
+          if (b === items[0] || mode === 'build') { se.land(clamp(v / 1300, .3, 1)); dust(CX, GROUND - floor, b.main ? 10 : 5, .9); }
+          if (b.main) { b.squash = clamp(v / 5200, .06, .2); if (mode === 'build') shake = 6; }
+        } else { b.vy = 0; b.rest = true; }
+      }
+    } else b.y = floor;
+    floor = b.y + b.h;
+  }
+  leanV += ((lean - shown) * 190 - leanV * 9) * dt;
+  shown += leanV * dt;
+}
+function stepLoose(dt) {
+  loose = loose.filter(b => {
+    b.vy += GRAVITY * .8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
+    if (b.out) {
+      if (b.x < view.r + 120) return true;
+      b.el.remove(); return false;
+    }
+    const s = Math.abs(Math.sin(b.a)), c = Math.abs(Math.cos(b.a)), base = GROUND + 8 - (b.main ? 60 : s * b.hw + c * b.hh);
+    if (b.y > base) {
+      if (b.vy > 220) { se.land(clamp(b.vy / 1100, .3, 1)); dust(b.x, GROUND + 6, 5, .8); shake = Math.max(shake, b.main ? 12 : 5); if (b.main) se.don(); }
+      b.y = base; b.vy *= b.vy > 120 ? -.36 : 0; b.vx *= .8; b.down = true;
+    }
+    if (b.down) {
+      // 積み木は平らに、だるまは横倒しに落ち着かせる
+      const goal = b.main ? b.dir * 1.75 : Math.round(b.a / Math.PI) * Math.PI;
+      b.w += ((goal - b.a) * 60 - b.w * 7) * dt; b.vx *= Math.exp(-3 * dt);
+    }
+    if ((b.x < 62 && b.vx < 0) || (b.x > 338 && b.vx > 0)) b.vx *= -.45;
+    return true;
+  });
+}
+function drawTower() {
+  const sway = mode === 'aim' ? Math.sin(clock * 5) * Math.abs(lean) * .09 : 0;
+  $('#tower').setAttribute('transform', `translate(${CX} ${GROUND}) rotate(${(shown + sway).toFixed(2)})`);
+  for (const b of items) {
+    b.squash = (b.squash || 0) * .86;
+    const q = b.squash;
+    b.el.setAttribute('transform', `translate(0 ${(-b.y - b.h / 2 * (1 - q)).toFixed(1)}) scale(${(1 + q).toFixed(3)} ${(1 - q).toFixed(3)})`);
+  }
+  for (const b of loose) b.el.setAttribute('transform', `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(b.a * 57.2958).toFixed(1)})`);
+  $('#shade').style.display = items.length && items[0].y < 200 ? '' : 'none';
+}
+function drawHammer() {
+  let a = REST;
+  if (swing) {
+    const t = swing.t;
+    a = t < .05 ? REST + 14 * (t / .05) : t < .11 ? (REST + 14) * (1 - ((t - .05) / .06) ** 2) : t < .2 ? -7 * Math.sin((t - .11) / .09 * Math.PI) : REST * clamp((t - .2) / .3, 0, 1);
+  }
+  $('#hammer').setAttribute('transform', `translate(${HEAD_X} ${GROUND - BH / 2 - HANDLE}) rotate(${a.toFixed(1)}) translate(0 ${HANDLE})`);
+}
+function update(dt) {
+  clock += dt;
+  const since = clock - modeAt;
+  if (swing) {
+    swing.t += dt;
+    if (!swing.done && swing.t >= .11) { swing.done = true; impact(); }
+    if (swing.t > .5) swing = null;
+  }
+  stepTower(dt); stepLoose(dt);
+  const settled = items.every(b => b.rest);
+  if (mode === 'build' && settled) { setMode('aim'); face('calm'); }
+  else if (mode === 'aim') {
+    phase = (phase + dt / period(level)) % 1;
+    marker = phase < .5 ? phase * 4 - 1 : 3 - phase * 4;
+  } else if (mode === 'swing' && !swing) {
+    if (Math.abs(lean) > LIMIT) topple();
+    else if (settled && items.length === 1) {
+      setMode('clear'); lean = 0; face('happy'); daruma.vy = 620; daruma.rest = false;
+      call(`${level}面 突破！`, 'perfect'); se.clear(); confetti(60);
+    } else if (settled) {
+      setMode('aim');
+      if (!tipLean && Math.abs(lean) > 3) { tipLean = true; store.set('tipLean', true); say(`${lean > 0 ? '右' : '左'}に傾いています。目印が反対側にあるときに叩くと、立て直せます`); }
+    }
+  } else if (mode === 'clear' && since > 1.25) { level++; hud(); build(); }
+  else if (mode === 'fall' && since > 1.7) finish();
+  if (mode === 'aim' || mode === 'swing') {
+    const d = Math.abs(lean) / LIMIT;
+    face(d > .68 ? 'dot' : d > .32 ? 'worry' : 'calm');
+  }
+}
+let last = performance.now();
+function frame(now) {
+  const real = Math.min(.033, (now - last) / 1000);
+  last = now;
+  if (freeze > 0) freeze -= real; else update(real);
+  drawTower(); drawHammer(); drawBits(real);
+  $('#mark')?.setAttribute('transform', `translate(${(marker * 150).toFixed(1)} 0)`);
+  $('#meter').style.visibility = mode === 'aim' || mode === 'swing' ? '' : 'hidden';
+  shake = calm.matches || shake < .3 ? 0 : shake * .87;
+  $('#stage').style.transform = shake ? `translate(${rnd(-shake, shake).toFixed(1)}px,${rnd(-shake, shake).toFixed(1)}px)` : '';
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 操作 ---------- */
+const act = () => { wakeAudio(); if (mode === 'title' || mode === 'result') newGame(); else strike(); };
+$('#stage').addEventListener('pointerdown', e => { if (e.button === 0) { wakeAudio(); strike(); } });
+$('#start').addEventListener('click', act);
+$('#again').addEventListener('click', act);
+addEventListener('keydown', e => {
+  if (e.key !== ' ' && e.key !== 'Enter' || e.target.closest?.('button')) return;
+  e.preventDefault();
+  if (!e.repeat) act();
+});
+$('#sound').addEventListener('click', e => {
+  wakeAudio();
+  soundOn = !soundOn; store.set('sound', soundOn);
+  if (out) out.gain.setTargetAtTime(soundOn ? .8 : 0, ac.currentTime, .02);
+  $('#sound').setAttribute('aria-pressed', soundOn);
+  // マウスで押したあとのスペースキーが、木槌ではなくこのボタンに届くのを防ぐ
+  if (e.detail) e.currentTarget.blur();
+});
+addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+
+/* ---------- 開始 ---------- */
+drawScene(); resize(); drawMeter(); setMode('title');
+$('#sound').setAttribute('aria-pressed', soundOn);
+daruma = { el: svg('g', { class: 'daruma', 'data-face': 'calm' }, darumaArt), h: DH, y: 0, vy: 0, rest: true, main: true };
+items = [{ el: svg('g', {}, blockArt(COLORS[0])), h: BH, y: 0, vy: 0, c: COLORS[0], rest: true }, daruma];
+items.forEach(b => $('#tower').append(b.el));
+hud();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
