@@ -731,7 +731,7 @@ function press(c){
 }
 function up(){if(!picked)return;const c=sim.upCost(picked);if(sim.upgrade(picked)){learned=true;lesson=null;store.set('upgraded',true);sfx.up();pops.push({x:picked.x,y:picked.y,a:1,s:'-'+c,c:'#ffe14d'});rings.push({x:picked.x,y:picked.y,r:1.1,a:1,c:TOWERS[picked.kind].color});push(picked.x,picked.y,.1,2);say(TOWERS[picked.kind].name+'を'+(picked.lv+1)+'段階目に強化しました。')}else sfx.no()}
 function sell(){if(!picked)return;const v=sim.refund(picked);burst(picked.x,picked.y,TOWERS[picked.kind].color,10,2.5);sim.sell(picked);picked=null;sfx.sell();say('売って、エネルギーを'+v+'受け取りました。')}
-function go(){wake();if(demo||!sim.start())return;setPause(false);cur=null;banner('第'+sim.wave+'波');sfx.wave();say(sim.wave===1?'砲台は自動で撃ちます。防衛中でも、置いたり強化したりできます。':'第'+sim.wave+'波が来ます。')}
+function go(){wake();if(demo||!sim.start())return;setPause(false);cur=picked=null;banner('第'+sim.wave+'波');sfx.wave();say(sim.wave===1?'砲台は自動で撃ちます。防衛中でも、置いたり強化したりできます。':'第'+sim.wave+'波が来ます。')}
 function setPause(v){paused=v;$('bPause').setAttribute('aria-pressed',v);$('bPause').textContent=v?'再開':'停止'}
 function setFast(){speed={1:2,2:10,10:1}[speed];$('bFast').textContent=speed+'倍速';$('bFast').classList.toggle('on',speed>1)}
 function setSound(v){sound=v;store.set('sound',v);$('bSound').setAttribute('aria-pressed',v);$('bSound').textContent=v?'音':'消音'}
