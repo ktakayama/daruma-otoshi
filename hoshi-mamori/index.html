@@ -211,7 +211,7 @@ const FOES={
   ship:{name:'母船',hp:620,sp:.52,armor:3,pay:90,hit:6,r:.7,color:'#ff4766',note:'母船は傷つくたびに円盤を放ちます。着かれるとバリアが6枚減ります。'},
   medic:{name:'修理船',hp:130,sp:.8,armor:0,pay:16,hit:1,r:.34,color:'#ff9ad5',heal:.03,note:'修理船は、まわりの敵を直し続けます。早めに落とすと楽になります。'},
   guard:{name:'シールド船',hp:110,sp:.85,armor:0,pay:16,hit:2,r:.36,color:'#ffb48f',shield:14,note:'シールド船は、最初の14発をどんな威力でも防ぎます。連射のきくパルス砲ではがしてください。'},
-  king:{name:'旗艦',hp:2000,sp:.42,armor:6,pay:400,hit:20,r:1,color:'#ff3355',note:'旗艦は、着かれるとバリアが20枚減ります。これを越えれば全波突破です。'},
+  king:{name:'旗艦',hp:2400,sp:.42,armor:6,pay:400,hit:20,r:1,color:'#ff3355',note:'旗艦は、着かれるとバリアが20枚減ります。これを越えれば全波突破です。'},
 };
 // [種類, 数, 間隔(秒), 出はじめ(秒)]
 const PLAN=[
@@ -242,10 +242,12 @@ const PLAN=[
   [['ship',5,4,0],['ufo',14,1.2,5],['medic',5,3.5,3]],
   [['boulder',24,.7,0],['guard',14,1.1,4]],
   [['ufo',38,.42,0],['comet',30,.5,5]],
-  [['medic',9,1.8,0],['boulder',24,.7,2],['guard',12,1.3,6]],
+  [['medic',7,2.2,0],['boulder',20,.85,2],['guard',11,1.4,6]],
   [['rock',60,.22,0],['comet',40,.35,6],['guard',16,1,3]],
   [['king',1,1,0],['ship',4,6,8],['medic',8,3,4],['guard',12,2,6]],
 ];
+// 後半の円盤の、もうひとつの入り口。1か所に固めた守りだけでは防げないようにする
+const LOW=[-1,9.6];
 const SEG=PATH.slice(1).map((p,i)=>Math.hypot(p[0]-PATH[i][0],p[1]-PATH[i][1]));
 const LEN=SEG.reduce((a,b)=>a+b);
 function posAt(d){
@@ -257,7 +259,7 @@ function posAt(d){
 const BLOCK=new Set();
 for(let d=.05;d<LEN;d+=.1){const[x,y]=posAt(d);BLOCK.add(Math.floor(x)+','+Math.floor(y))}
 for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(Math.hypot(x+.5-PLANET.x,y+.5-PLANET.y)<1.75||MASS.some(m=>Math.hypot(x+.5-m.x,y+.5-m.y)<1))BLOCK.add(x+','+y);
-const hpScale=w=>{const a=Math.min(w,HALF)-1;return 1+.16*a+.03*a*a+Math.max(0,w-HALF)*1.2};
+const hpScale=w=>{const a=Math.min(w,HALF)-1;return 1+.16*a+.03*a*a+Math.max(0,w-HALF)*2.5};
 
 class Sim{
   constructor(){Object.assign(this,{money:START,lives:LIVES,wave:0,phase:'build',towers:[],foes:[],shots:[],queue:[],ev:[],t:0,kills:0,seq:0,n:0,ids:0,ops:[],left:[],saves:[],retried:false});this.save()}
@@ -288,7 +290,7 @@ class Sim{
     if(this.phase!=='build')return false;
     this.wave++;this.phase='wave';this.t=this.n=0;
     for(const t of this.towers)t.fresh=false;
-    this.queue=PLAN[this.wave-1].flatMap(([k,n,gap,at])=>Array.from({length:n},(_,i)=>({k,at:at+i*gap}))).sort((a,b)=>a.at-b.at);
+    this.queue=PLAN[this.wave-1].flatMap(([k,n,gap,at])=>Array.from({length:n},(_,i)=>({k,at:at+i*gap,low:k==='ufo'&&this.wave>HALF&&i%2===1}))).sort((a,b)=>a.at-b.at);
     return true;
   }
   spawn(kind,d=0,from=null){
@@ -314,7 +316,7 @@ class Sim{
   step(dt){
     if(this.phase!=='wave')return;
     this.t+=dt;this.n++;
-    while(this.queue.length&&this.queue[0].at<=this.t)this.spawn(this.queue.shift().k);
+    while(this.queue.length&&this.queue[0].at<=this.t){const q=this.queue.shift();this.spawn(q.k,0,q.low?LOW:null)}
     for(const f of this.foes){
       f.slow=1;f.flash-=dt;
       for(const t of this.towers)if(t.kind==='grav'&&Math.hypot(t.x-f.x,t.y-f.y)<=TOWERS.grav.range[t.lv])f.slow=Math.min(f.slow,TOWERS.grav.slow[t.lv]);
@@ -565,6 +567,12 @@ function draw(){
   // 縦長の画面では x と y を入れ替えて描き、同じ地図を縦に使う
   tall?g.setTransform(0,k,k,0,(OX+jx)*DPR,(OY+jy)*DPR):g.setTransform(k,0,0,k,(OX+jx)*DPR,(OY+jy)*DPR);
   drawGrid();drawPath();
+  // 円盤の来る波の前には、航路と違う道を通ることを線で見せる
+  if(!demo&&sim.phase==='build'&&PLAN[sim.wave].some(q=>q[0]==='ufo')){
+    g.strokeStyle=FOES.ufo.color;g.lineWidth=.04;g.globalAlpha=.55;g.setLineDash([.22,.2]);g.lineDashOffset=calm.matches?0:-time*.8;
+    for(const o of sim.wave>=HALF?[PATH[0],LOW]:[PATH[0]]){line(o,[PLANET.x,PLANET.y]);g.stroke()}
+    g.setLineDash([]);g.globalAlpha=1;
+  }
   if(!demo){
     if(armed){g.fillStyle=TOWERS[armed].color;g.globalAlpha=.13;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(sim.free(x,y))g.fillRect(x+.1,y+.1,.8,.8);g.globalAlpha=1}
     const h=armed&&hover;
@@ -664,6 +672,7 @@ function fx(dt){
 function banner(s){$('banner').textContent=s;$('banner').animate([{opacity:0,transform:calm.matches?'none':'scale(.8)'},{opacity:1,transform:'none',offset:.15},{opacity:1,offset:.75},{opacity:0}],{duration:1500})}
 
 /* ---- 操作欄 ---- */
+const LOW_FROM=PLAN.findIndex((w,i)=>i>=HALF&&w.some(q=>q[0]==='ufo'))+1;
 // 強化を一度も使っていない人にだけ、強化できる砲台をひとつ選んで教える
 const LESSON='黄色い枠の砲台を押すと、エネルギーを使って強化できます。',canUp=t=>sim.upCost(t)>0&&sim.money>=sim.upCost(t);
 let lesson=null,learned=store.get('upgraded',false);
@@ -677,7 +686,7 @@ const say=s=>{if($('msg').textContent!==s)$('msg').textContent=s};
 function guide(lead=''){
   if(sim.phase!=='build')return;
   // 置いたり売ったりしても消えないように、その敵が初めて出る波のあいだは出し続ける
-  const tip=PLAN[sim.wave].map(p=>p[0]).filter(k=>PLAN.findIndex(w=>w.some(p=>p[0]===k))===sim.wave).map(k=>FOES[k].note).find(Boolean);
+  const tip=sim.wave+1===LOW_FROM?'円盤の半分は、A10の角から来ます。1か所に固めず、そちら側にも砲台を置いてください。':PLAN[sim.wave].map(p=>p[0]).filter(k=>PLAN.findIndex(w=>w.some(p=>p[0]===k))===sim.wave).map(k=>FOES[k].note).find(Boolean);
   say(lead+(lesson?LESSON:'')+(tip?'次の波の'+tip:!sim.towers.length?'オレンジ色の航路のそばのマスを押して、下から砲台を選んでください。':sim.wave<1?'準備ができたら「第1波を迎える」を押してください。':lesson?'':'▲の付いた砲台は、押すと強化できます。'));
 }
 function foeIcon(k){
@@ -769,7 +778,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!demo&&sim
 
 /* ---- 進行 ---- */
 // 地図や波の数を変えたら番号を上げ、条件の違う記録と比べないようにする
-const MAP=2,BEST='best'+MAP;
+const MAP=3,BEST='best'+MAP;
 const better=(a,b)=>!b||a.wave>b.wave||a.wave===b.wave&&a.lives>b.lives;
 const bestText=b=>b?'最高記録：'+(b.wave>=WAVES?'全'+WAVES+'波':b.wave+'波')+'を突破、バリア残り'+b.lives+'枚':'';
 function begin(from){
@@ -785,7 +794,7 @@ function finish(how){
   const now={map:MAP,at:Date.now(),wave:rec.wave,lives:rec.lives,ops:sim.ops.slice(),left:sim.left.slice(),retried:sim.retried};
   if(runs.includes(sim.run))Object.assign(sim.run,now);else runs.push(sim.run=now);
   // 古いものから捨てるが、いちばん良い回は残す
-  if(runs.length>20){const keep=[bestRun(),bestRun(0)];runs.splice(runs.findIndex(q=>!keep.includes(q)),1)}
+  if(runs.length>20){const keep=[bestRun(),bestRun(2),bestRun(0)];runs.splice(runs.findIndex(q=>!keep.includes(q)),1)}
   store.set('runs',runs);
   armed=cur=picked=null;won?sfx.won():sfx.lost();
   if(won&&!calm.matches)for(let i=0;i<6;i++)setTimeout(()=>{const x=2+Math.random()*12,y=1+Math.random()*8,c=['#5ef2ff','#ffe14d','#7dff8a','#b99bff'][i%4];burst(x,y,c,40,5);rings.push({x,y,r:2,a:1,c});push(x,y,.2,3)},i*260);
@@ -793,7 +802,7 @@ function finish(how){
   document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);
   setTimeout(()=>{
     $('oTitle').outerHTML='<h2 id="oTitle">'+(half?'前半の15波を突破しました':won?'星を守りきりました':'バリアが尽きました')+'</h2>';
-    $('oText').textContent=(half?'バリアは残り'+sim.lives+'枚です。後半は、修理船やシールド船も加わります。':won?'全30波を、バリア'+sim.lives+'枚を残して突破しました。':'第'+sim.wave+'波で力尽きました。')+'撃ち落とした数は'+sim.kills+'です。';
+    $('oText').textContent=(half?'バリアは残り'+sim.lives+'枚です。後半は敵がぐっと強くなり、円盤は別の角からも来ます。':won?'全30波を、バリア'+sim.lives+'枚を残して突破しました。':'第'+sim.wave+'波で力尽きました。')+'撃ち落とした数は'+sim.kills+'です。';
     $('oBest').textContent=(isNew?'記録更新！ ':'')+bestText(store.get(BEST,isNew?rec:old));
     const n=sim.wave,from=won?[]:[n,n-1,n-3,n-5].filter(w=>w>1&&sim.saves[w-1]);
     $('oBack').hidden=!from.length;
@@ -808,7 +817,7 @@ $('bStart').onclick=()=>begin();
 
 /* ---- 手順の履歴 ---- */
 const bestRun=(map=MAP)=>runs.filter(q=>!q.retried&&(q.map||0)===map).reduce((a,b)=>better(b,a)?b:a,null);
-const runName=q=>{const d=new Date(q.at),two=v=>String(v).padStart(2,'0');return(q.map?'':'旧地図 ')+(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+((q.map?q.wave>=WAVES:q.lives)?'全波突破':q.wave+'波突破')+(q.wave&&(q.map||q.lives)?' バリア'+q.lives:'')+(q.retried?'（やり直し）':'')};
+const runName=q=>{const d=new Date(q.at),two=v=>String(v).padStart(2,'0');return(!q.map?'旧地図 ':q.map<MAP?'調整前 ':'')+(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+((q.map?q.wave>=WAVES:q.lives)?'全波突破':q.wave+'波突破')+(q.wave&&(q.map||q.lives)?' バリア'+q.lives:'')+(q.retried?'（やり直し）':'')};
 const opText=o=>addr(o.x,o.y)+' '+TOWERS[o.k].name+(o.op==='build'?'を置く':o.op==='up'?'を'+(o.lv+1)+'段階目に強化':'を売る'),opTime=o=>o.n?'開始'+Math.round(o.n/60)+'秒後':'開始前';
 const runText=q=>['星まもり '+runName(q),...q.left.flatMap((left,i)=>{
   const ops=q.ops.filter(o=>o.w===i+1);
