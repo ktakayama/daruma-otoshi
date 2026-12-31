@@ -85,6 +85,10 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
 .over p{max-width:30em;text-wrap:balance;word-break:auto-phrase;font-size:16px}
 .over .best{color:var(--gold)}
 .over button{height:54px;padding:0 34px;font-size:18px;font-weight:800;background:var(--ally);color:var(--bg);border-color:var(--ally)}
+#oBack div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+#oBack p{font-size:14px}
+.over #oBack button{line-height:1.3}
+#oBack small{display:block;font-size:11px;color:var(--dim)}
 .over button.sub{height:44px;padding:0 22px;font-size:15px;background:var(--panel);color:var(--ink);border-color:var(--line)}
 
 @media (max-width:720px){
@@ -172,6 +176,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   <h1 id="oTitle">星まもり</h1>
   <p id="oText">航路のそばに砲台を置いて、飛んでくる隕石や円盤から星を守ってください。全部で15波です。</p>
   <p class="best" id="oBest"></p>
+  <div id="oBack" hidden><p>途中からやり直す（最高記録には入りません）</p><div></div></div>
   <button id="bStart">はじめる</button>
   <button id="bHist" class="sub" hidden>手順の履歴を見る</button>
 </div>
@@ -227,7 +232,10 @@ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(Math.hypot(x+.5-PLANET.x,y+.5-PLANET.
 const hpScale=w=>1+.16*(w-1)+.03*(w-1)**2;
 
 class Sim{
-  constructor(){Object.assign(this,{money:START,lives:LIVES,wave:0,phase:'build',towers:[],foes:[],shots:[],queue:[],ev:[],t:0,kills:0,seq:0,n:0,ids:0,ops:[],left:[]})}
+  constructor(){Object.assign(this,{money:START,lives:LIVES,wave:0,phase:'build',towers:[],foes:[],shots:[],queue:[],ev:[],t:0,kills:0,seq:0,n:0,ids:0,ops:[],left:[],saves:[],retried:false});this.save()}
+  // 各波の準備を始めた時点へ戻れるように、そのときの状態を控えておく
+  save(){const{money,lives,wave,kills,seq,ids,ops,left,towers}=this;this.saves[wave]=JSON.stringify({money,lives,wave,kills,seq,ids,ops,left,towers})}
+  back(n){const s=new Sim();Object.assign(s,JSON.parse(this.saves[n-1]),{saves:this.saves.slice(0,n),retried:true});return s}
   note(op,t){const b=this.phase==='build';this.ops.push({w:this.wave+(b?1:0),n:b?0:this.n,op,k:t.kind,x:t.cx,y:t.cy,lv:t.lv,id:t.id})}
   at(x,y){return this.towers.find(t=>t.cx===x&&t.cy===y)}
   free(x,y){return x>=0&&y>=0&&x<W&&y<H&&!BLOCK.has(x+','+y)&&!this.at(x,y)}
@@ -327,7 +335,7 @@ class Sim{
     else if(!this.queue.length&&!this.foes.length){
       this.shots=[];
       if(this.wave>=WAVES){this.phase='won';this.ev.push({t:'won'})}
-      else{const b=35+this.wave*5;this.money+=b;this.phase='build';this.ev.push({t:'clear',bonus:b})}
+      else{const b=35+this.wave*5;this.money+=b;this.phase='build';this.save();this.ev.push({t:'clear',bonus:b})}
     }
   }
 }
@@ -700,13 +708,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!demo&&sim
 /* ---- 進行 ---- */
 const better=(a,b)=>!b||a.wave>b.wave||a.wave===b.wave&&a.lives>b.lives;
 const bestText=b=>b?'最高記録：'+(b.lives?'全15波を突破、バリア残り'+b.lives+'枚':b.wave+'波を突破'):'';
-function begin(){
-  wake();demo=false;sim=new Sim();armed=cur=picked=null;lesson=null;bits=[];rings=[];beams=[];pops=[];last='';ox.fill(0);oy.fill(0);vx.fill(0);vy.fill(0);
+function begin(from){
+  wake();demo=false;sim=from||new Sim();armed=cur=picked=null;lesson=null;bits=[];rings=[];beams=[];pops=[];last='';ox.fill(0);oy.fill(0);vx.fill(0);vy.fill(0);
   setPause(false);$('over').hidden=true;document.querySelectorAll('#stage,footer').forEach(e=>e.inert=false);ui();guide();cv.focus({preventScroll:true});
 }
 function finish(won){
-  const rec={wave:won?WAVES:sim.wave-1,lives:won?sim.lives:0},old=store.get('best',null),isNew=rec.wave>0&&better(rec,old);if(isNew)store.set('best',rec);
-  runs.push({at:Date.now(),wave:rec.wave,lives:rec.lives,ops:sim.ops,left:sim.left});
+  const rec={wave:won?WAVES:sim.wave-1,lives:won?sim.lives:0},old=store.get('best',null),isNew=!sim.retried&&rec.wave>0&&better(rec,old);if(isNew)store.set('best',rec);
+  runs.push({at:Date.now(),wave:rec.wave,lives:rec.lives,ops:sim.ops,left:sim.left,retried:sim.retried});
   // 古いものから捨てるが、いちばん良い回は残す
   if(runs.length>20)runs.splice(runs[0]===bestRun()?1:0,1);
   store.set('runs',runs);
@@ -717,14 +725,19 @@ function finish(won){
     $('oTitle').outerHTML='<h2 id="oTitle">'+(won?'星を守りきりました':'バリアが尽きました')+'</h2>';
     $('oText').textContent=(won?'全15波を、バリア'+sim.lives+'枚を残して突破しました。':'第'+sim.wave+'波で力尽きました。')+'撃ち落とした数は'+sim.kills+'です。';
     $('oBest').textContent=(isNew?'記録更新！ ':'')+bestText(store.get('best',isNew?rec:old));
-    $('bStart').textContent='もう一度';$('bHist').hidden=false;$('over').hidden=false;document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);$('bStart').focus();
+    const n=sim.wave,from=won?[]:[n,n-1,n-3,n-5].filter(w=>w>1&&sim.saves[w-1]);
+    $('oBack').hidden=!from.length;
+    $('oBack').lastChild.replaceChildren(...from.map(w=>{
+      const b=document.createElement('button');b.className='sub';b.innerHTML='第'+w+'波から<small>バリア '+JSON.parse(sim.saves[w-1]).lives+'</small>';b.onclick=()=>begin(sim.back(w));return b;
+    }));
+    $('bStart').textContent=from.length?'最初から':'もう一度';$('bHist').hidden=false;$('over').hidden=false;document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);$('bStart').focus();
   },won?2000:1500);
 }
-$('bStart').onclick=begin;
+$('bStart').onclick=()=>begin();
 
 /* ---- 手順の履歴 ---- */
-const bestRun=()=>runs.reduce((a,b)=>better(b,a)?b:a,null);
-const runName=q=>{const d=new Date(q.at),two=v=>String(v).padStart(2,'0');return(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+(q.lives?'全波突破 バリア'+q.lives:q.wave+'波突破')};
+const bestRun=()=>runs.filter(q=>!q.retried).reduce((a,b)=>better(b,a)?b:a,null);
+const runName=q=>{const d=new Date(q.at),two=v=>String(v).padStart(2,'0');return(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+(q.lives?'全波突破 バリア'+q.lives:q.wave+'波突破')+(q.retried?'（やり直し）':'')};
 const opText=o=>addr(o.x,o.y)+' '+TOWERS[o.k].name+(o.op==='build'?'を置く':o.op==='up'?'を'+(o.lv+1)+'段階目に強化':'を売る'),opTime=o=>o.n?'開始'+Math.round(o.n/60)+'秒後':'開始前';
 const runText=q=>['星まもり '+runName(q),...q.left.flatMap((left,i)=>{
   const ops=q.ops.filter(o=>o.w===i+1);
@@ -759,7 +772,7 @@ function closeHist(){
   ({sim,demo}=view.back);view=null;$('hist').hidden=true;document.body.classList.remove('viewing');
   document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);$('over').hidden=false;$('bHist').focus();
 }
-$('bHist').onclick=()=>openHist(demo?bestRun():runs.at(-1));$('bHist').hidden=!runs.length;
+$('bHist').onclick=()=>openHist(demo&&bestRun()||runs.at(-1));$('bHist').hidden=!runs.length;
 $('hRun').onchange=()=>{view.run=runs[$('hRun').value];showWave(1)};
 $('hPrev').onclick=()=>showWave(view.wave-1);$('hNext').onclick=()=>showWave(view.wave+1);$('hClose').onclick=closeHist;$('hCopy').onclick=copyRun;
 
