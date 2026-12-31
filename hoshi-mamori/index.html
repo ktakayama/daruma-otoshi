@@ -51,8 +51,11 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
 .card.poor{opacity:.5}
 .card[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
 #info{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:stretch}
-#info p{align-self:center;font-size:13px;line-height:1.5;color:var(--dim)}
-#info p strong{color:var(--ink);font-size:16px;display:block}
+#iText{align-self:center;display:flex;flex-wrap:wrap;gap:2px 20px;font-size:12px;line-height:1.35;color:var(--dim)}
+#iText strong{flex-basis:100%;color:var(--ink);font-size:15px}
+#iText span{white-space:nowrap}
+#iText b{display:block;font-size:21px;line-height:1.2;color:var(--gold);font-variant-numeric:tabular-nums}
+#iText b.max{color:var(--ink)}
 #info button{padding:0 14px;line-height:1.4}
 #info button b{display:block;color:var(--gold)}
 #info button:disabled b{color:inherit}
@@ -93,7 +96,10 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   .card{grid-template:auto auto auto/1fr;justify-items:center;padding:4px 2px;gap:0}
   .card canvas{grid-row:auto;width:32px;height:32px}
   .card span{font-size:12px}.card b{font-size:13px;line-height:1.3}
-  #info button{padding:0 9px;font-size:13px}#info p{font-size:12px}
+  #panel{height:108px}
+  #info{grid-template:minmax(0,1fr) 42px/1fr 1fr auto;gap:6px}
+  #iText{grid-column:1/-1;gap:0 16px;font-size:11px}#iText strong{font-size:14px}#iText b{font-size:18px}
+  #info button{padding:0 9px;font-size:13px;line-height:1.25}
   #go{height:54px;font-size:16px}
 }
 @media (max-width:720px){
@@ -112,7 +118,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   #cards{grid-template-columns:1fr 1fr;gap:5px}
   .card{grid-template:1fr 1fr/auto 1fr;justify-items:start;padding:2px 6px;gap:0 6px}
   .card canvas{grid-row:1/3;width:28px;height:28px}
-  #info{grid-template:minmax(0,1fr) 44px/1fr 1fr auto;gap:5px}#info p{grid-column:1/-1}
+  #info{grid-template:minmax(0,1fr) 44px/1fr 1fr auto;gap:5px}#iText{grid-column:1/-1;gap:0 10px;font-size:11px}#iText strong{font-size:13px}#iText b{font-size:16px}
   #info button{padding:0 6px;font-size:12px;line-height:1.25}
   #go{height:52px;font-size:15px}
   .viewing footer{grid-template:minmax(0,1fr)/minmax(0,1fr)}
@@ -145,7 +151,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   <div id="panel">
     <div id="cards"></div>
     <div id="info" hidden>
-      <p id="iText"></p>
+      <div id="iText"></div>
       <button id="bUp"></button>
       <button id="bSell"></button>
       <button id="bClose">閉じる</button>
@@ -626,8 +632,9 @@ function ui(){
   for(const k in cards){cards[k].classList.toggle('poor',sim.money<TOWERS[k].cost[0]);cards[k].setAttribute('aria-pressed',armed===k)}
   $('cards').hidden=!!picked;$('info').hidden=!picked;
   if(picked){
-    const T=TOWERS[picked.kind],l=picked.lv,u=sim.upCost(picked),arrow=(a,f=v=>v)=>f(a[l])+(u?' → '+f(a[l+1]):'');
-    $('iText').innerHTML='<strong>'+T.name+' '+(l+1)+'段階目</strong>'+(T.dmg?'威力 '+arrow(T.dmg):'敵の速さ '+arrow(T.slow,v=>Math.round(v*100)+'%'))+'<br>射程 '+arrow(T.range,v=>v.toFixed(1));
+    const T=TOWERS[picked.kind],l=picked.lv,u=sim.upCost(picked),pct=v=>Math.round(v*100)+'%',one=v=>v.toFixed(1);
+    const rows=[['威力',T.dmg,String],['毎秒',T.rate,v=>v.toFixed(v<1?2:1)+'発'],['爆発',T.blast,v=>v.toFixed(2)],['敵の速さ',T.slow,pct],['射程',T.range,one]].filter(q=>q[1]);
+    $('iText').innerHTML='<strong>'+T.name+' '+(l+1)+'段階目</strong>'+rows.map(([n,a,f])=>u?'<span>'+n+' '+f(a[l])+'<b>→ '+f(a[l+1])+'</b></span>':'<span>'+n+'<b class="max">'+f(a[l])+'</b></span>').join('');
     $('bUp').innerHTML=u?'強化<b>'+EN+u+'</b>':'強化<br>完了';$('bUp').disabled=!u||sim.money<u;
     $('bSell').innerHTML='売る<b>'+EN+'+'+sim.refund(picked)+'</b>';
   }
