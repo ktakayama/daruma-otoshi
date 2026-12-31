@@ -697,7 +697,7 @@ function ui(){
   $('cards').hidden=!!picked;$('info').hidden=!picked;
   if(picked){
     const T=TOWERS[picked.kind],l=picked.lv,u=sim.upCost(picked),pct=v=>Math.round(v*100)+'%',one=v=>v.toFixed(1);
-    const rows=[['威力',T.dmg,String],['毎秒',T.rate,v=>v.toFixed(v<1?2:1)+'発'],['爆発',T.blast,v=>v.toFixed(2)],['敵の速さ',T.slow,pct],['射程',T.range,one]].filter(q=>q[1]);
+    const rows=[['威力',T.dmg,String],['発射間隔',T.rate,v=>(1/v).toFixed(v>1?2:1)+'秒'],['爆発',T.blast,v=>v.toFixed(2)],['敵の速さ',T.slow,pct],['射程',T.range,one]].filter(q=>q[1]);
     $('iText').innerHTML='<strong>'+T.name+' '+(l+1)+'段階目</strong>'+rows.map(([n,a,f])=>u?'<span>'+n+' '+f(a[l])+'<b>→ '+f(a[l+1])+'</b></span>':'<span>'+n+'<b class="max">'+f(a[l])+'</b></span>').join('');
     $('bUp').innerHTML=u?'強化<b>'+EN+u+'</b>':'強化<br>完了';$('bUp').disabled=!u||sim.money<u;
     $('bSell').innerHTML='売る<b>'+EN+'+'+sim.refund(picked)+'</b>';
