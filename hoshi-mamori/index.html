@@ -199,7 +199,7 @@ const PATH=[[-1,1.5],...MASS.flatMap(m=>Array.from({length:17},(_,i)=>{const a=-
 const PLANET={x:14.4,y:7.5,r:1.15};
 const TOWERS={
   pulse:{name:'パルス砲',color:'#5ef2ff',cost:[50,50,95,200],range:[2.3,2.5,2.8,3.2],rate:[2.4,2.8,3.4,4.6],dmg:[6,10,16,34],desc:'安くて連射がききます。硬い敵には弱めです。'},
-  nova:{name:'爆雷砲',color:'#ffe14d',cost:[110,95,170,340],range:[2.6,2.8,3.1,3.4],rate:[.6,.68,.78,.9],dmg:[24,46,85,165],blast:[1.05,1.2,1.4,1.65],desc:'まわりの敵をまとめて吹き飛ばします。円盤には当たりません。'},
+  nova:{name:'爆雷砲',color:'#ffe14d',cost:[110,95,170,340],range:[2.6,2.8,3.1,3.4],rate:[.6,.68,.78,.9],dmg:[24,46,85,165],blast:[1.05,1.2,1.4,1.65],desc:'まわりの敵をまとめて吹き飛ばします。円盤とシールドには効きません。'},
   grav:{name:'重力場',color:'#b99bff',cost:[80,70,120,240],range:[1.8,2.1,2.4,2.8],slow:[.62,.52,.42,.34],desc:'範囲に入った敵の足を遅くします。攻撃はしません。'},
   laser:{name:'レーザー',color:'#7dff8a',cost:[160,140,230,450],range:[3.1,3.4,3.8,4.3],rate:[.34,.38,.42,.5],dmg:[60,110,190,270],desc:'一撃が重く、一直線にならんだ敵を貫きます。威力は奥の敵ほど落ちます。'},
 };
@@ -210,7 +210,7 @@ const FOES={
   ufo:{name:'円盤',hp:42,sp:.85,armor:0,pay:10,hit:1,r:.32,color:'#ff6fc8',fly:1,note:'円盤は自分で飛べるので、重力に引かれず星へまっすぐ来ます。爆雷砲は当たりません。'},
   ship:{name:'母船',hp:620,sp:.52,armor:3,pay:90,hit:6,r:.7,color:'#ff4766',note:'母船は傷つくたびに円盤を放ちます。着かれるとバリアが6枚減ります。'},
   medic:{name:'修理船',hp:130,sp:.8,armor:0,pay:16,hit:1,r:.34,color:'#ff9ad5',heal:.03,note:'修理船は、まわりの敵を直し続けます。早めに落とすと楽になります。'},
-  guard:{name:'シールド船',hp:110,sp:.85,armor:0,pay:16,hit:2,r:.36,color:'#ffb48f',shield:14,note:'シールド船は、最初の14発をどんな威力でも防ぎます。連射のきくパルス砲ではがしてください。'},
+  guard:{name:'シールド船',hp:110,sp:.85,armor:0,pay:16,hit:2,r:.36,color:'#ffb48f',shield:20,note:'シールド船は、最初の20発をどんな威力でも防ぎ、爆風も通しません。連射のきくパルス砲ではがしてください。'},
   king:{name:'旗艦',hp:2400,sp:.42,armor:6,pay:400,hit:20,r:1,color:'#ff3355',note:'旗艦は、着かれるとバリアが20枚減ります。これを越えれば全波突破です。'},
 };
 // [種類, 数, 間隔(秒), 出はじめ(秒)]
@@ -356,7 +356,10 @@ class Sim{
       if(s.kind==='pulse'){this.hurt(s.f,T.dmg[s.lv]);this.ev.push({t:'spark',x:s.tx,y:s.ty})}
       else{
         const R=T.blast[s.lv];
-        for(const f of[...this.foes])if(!f.F.fly&&Math.hypot(f.x-s.tx,f.y-s.ty)<R+f.F.r*.5)this.hurt(f,T.dmg[s.lv]);
+        for(const f of[...this.foes])if(!f.F.fly&&Math.hypot(f.x-s.tx,f.y-s.ty)<R+f.F.r*.5){
+          // 爆風で一度に全部はがせると、連射の砲台を置く理由がなくなる
+          if(f.shield)this.ev.push({t:'ping',x:f.x,y:f.y});else this.hurt(f,T.dmg[s.lv]);
+        }
         this.ev.push({t:'blast',x:s.tx,y:s.ty,r:R});
       }
     }
