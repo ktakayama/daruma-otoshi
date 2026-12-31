@@ -61,11 +61,11 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
 #go:disabled{background:var(--panel);color:var(--dim);border-color:var(--line)}
 #next{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;font-size:12px;font-weight:700}
 
-#hist{grid-column:1/-1;display:grid;grid-template:44px 128px/minmax(0,320px) auto minmax(0,1fr) auto auto;gap:8px 10px;align-items:stretch}
+#hist{grid-column:1/-1;display:grid;grid-template:44px 128px/minmax(0,320px) auto minmax(0,1fr) auto 76px auto;gap:8px 10px;align-items:stretch}
 .viewing footer>:not(#hist){display:none}
 #hist button{min-width:52px;padding:0 12px}
 #hRun{grid-area:1/1;max-width:320px;font:inherit;font-size:14px;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:0 8px}
-#hPrev{grid-area:1/2}#hWave{grid-area:1/3;place-self:center;text-align:center;font-size:17px;line-height:1.25}#hNext{grid-area:1/4}#hClose{grid-area:1/5}
+#hPrev{grid-area:1/2}#hWave{grid-area:1/3;place-self:center;text-align:center;font-size:17px;line-height:1.25}#hNext{grid-area:1/4}#hCopy{grid-area:1/5}#hClose{grid-area:1/6}
 #hWave small{display:block;font-size:12px;color:var(--dim)}
 #hOps{grid-area:2/1/3/-1;padding:0;list-style:none;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;font-size:14px}
 #hOps li{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border:1.5px solid var(--line);border-radius:99px;background:var(--panel);line-height:1.5}
@@ -95,9 +95,9 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   #go{height:54px;font-size:16px}
 }
 @media (max-width:720px){
-  #hist{grid-template:40px 44px 132px/52px minmax(0,1fr) 52px;gap:6px}
-  #hRun{grid-area:1/1/2/3;max-width:none;font-size:13px}#hClose{grid-area:1/3}#hist button{min-width:0;padding:0 4px;font-size:13px}
-  #hPrev{grid-area:2/1}#hWave{grid-area:2/2;font-size:15px}#hNext{grid-area:2/3}#hOps{grid-area:3/1/4/-1;font-size:13px}
+  #hist{grid-template:40px 44px 132px/52px minmax(0,1fr) 56px 52px;gap:6px}
+  #hRun{grid-area:1/1/2/3;max-width:none;font-size:13px}#hCopy{grid-area:1/3}#hClose{grid-area:1/4}#hist button{min-width:0;padding:0 2px;font-size:13px}
+  #hPrev{grid-area:2/1}#hWave{grid-area:2/2/3/4;font-size:15px}#hNext{grid-area:2/4}#hOps{grid-area:3/1/4/-1;font-size:13px}
 }
 /* 横向きのスマホは高さが足りないので、操作欄を右側へ回す */
 @media (max-height:480px) and (orientation:landscape){
@@ -114,9 +114,9 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   #info button{padding:0 6px;font-size:12px;line-height:1.25}
   #go{height:52px;font-size:15px}
   .viewing footer{grid-template:minmax(0,1fr)/minmax(0,1fr)}
-  #hist{grid-template:36px 40px minmax(0,1fr)/44px minmax(0,1fr) 52px;gap:6px}
-  #hRun{grid-area:1/1/2/3;max-width:none;font-size:12px}#hClose{grid-area:1/3}#hist button{min-width:0;padding:0 4px;font-size:13px}
-  #hPrev{grid-area:2/1}#hWave{grid-area:2/2;font-size:14px}#hNext{grid-area:2/3}#hOps{grid-area:3/1/4/-1;font-size:12px}
+  #hist{grid-template:36px 40px minmax(0,1fr)/40px minmax(0,1fr) 50px 46px;gap:6px}
+  #hRun{grid-area:1/1/2/3;max-width:none;font-size:12px}#hCopy{grid-area:1/3}#hClose{grid-area:1/4}#hist button{min-width:0;padding:0 2px;font-size:13px}
+  #hPrev{grid-area:2/1}#hWave{grid-area:2/2/3/4;font-size:14px}#hNext{grid-area:2/4}#hOps{grid-area:3/1/4/-1;font-size:12px}
   .over button.sub{height:36px}
   .over{gap:10px}.over h1{font-size:60px}.over h2{font-size:32px}.over p{font-size:14px}.over button{height:44px}
 }
@@ -151,6 +151,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   </div>
   <div id="hist" hidden>
     <select id="hRun" aria-label="見る対戦"></select>
+    <button id="hCopy">コピー</button>
     <button id="hClose">閉じる</button>
     <button id="hPrev" aria-label="前の波">◀</button>
     <p id="hWave" role="status"></p>
@@ -522,9 +523,18 @@ function draw(){
     const[X,Y]=toScreen(t.x,t.y),q=Math.max(4.5,S*.13);poly(g,[[X+S*.34,Y-S*.34-q],[X+S*.34+q,Y-S*.34+q*.7],[X+S*.34-q,Y-S*.34+q*.7]]);
     g.lineJoin='round';g.strokeStyle='#060b14';g.lineWidth=4;g.stroke();g.fillStyle='#ffe14d';g.fill();
   }
+  if(!demo||view)drawAddr();
   if(view)drawMarks();
   for(const p of pops){const[X,Y]=toScreen(p.x,p.y);g.globalAlpha=Math.min(1,p.a*2);g.font='800 '+Math.max(12,S*.3)+'px "Hiragino Sans",sans-serif';g.fillStyle=p.c;g.fillText(p.s,X,Y-(1-p.a)*S*.6-S*.3)}
   g.globalAlpha=1;
+}
+// 手順を文字で伝えるための番地。縦の画面でも同じマスは同じ番地になる
+const addr=(x,y)=>String.fromCharCode(65+x)+(y+1);
+function drawAddr(){
+  g.font='700 '+Math.max(9,S*.2)+'px "Hiragino Sans",sans-serif';g.fillStyle='#7f9ab5';g.textBaseline='middle';
+  for(let x=0;x<W;x++)g.fillText(String.fromCharCode(65+x),...toScreen(x+.5,.2));
+  for(let y=0;y<H;y++)g.fillText(y+1,...toScreen(.2,y+.5));
+  g.textBaseline='alphabetic';
 }
 function drawMarks(){
   const at=new Map();view.ops.forEach((o,i)=>{const k=o.x+','+o.y;at.set(k,[...at.get(k)||[],i+1]);
@@ -699,13 +709,22 @@ $('bStart').onclick=begin;
 
 /* ---- 手順の履歴 ---- */
 const bestRun=()=>runs.reduce((a,b)=>better(b,a)?b:a,null);
+const runName=q=>{const d=new Date(q.at),two=v=>String(v).padStart(2,'0');return(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+(q.lives?'全波突破 バリア'+q.lives:q.wave+'波突破')};
+const opText=o=>addr(o.x,o.y)+' '+TOWERS[o.k].name+(o.op==='build'?'を置く':o.op==='up'?'を'+(o.lv+1)+'段階目に強化':'を売る'),opTime=o=>o.n?'開始'+Math.round(o.n/60)+'秒後':'開始前';
+const runText=q=>['星まもり '+runName(q),...q.left.flatMap((left,i)=>{
+  const ops=q.ops.filter(o=>o.w===i+1);
+  return['','第'+(i+1)+'波（終わったときのバリア '+left+'）',...(ops.length?ops.map((o,j)=>(j+1)+'. '+opText(o)+'（'+opTime(o)+'）'):['変更なし'])];
+})].join('\n');
+async function copyRun(){
+  const text=runText(view.run);let done=true;
+  try{await navigator.clipboard.writeText(text)}
+  catch{const a=Object.assign(document.createElement('textarea'),{value:text});document.body.append(a);a.select();done=document.execCommand('copy');a.remove();$('hCopy').focus()}
+  $('hCopy').textContent=done?'完了':'失敗';setTimeout(()=>$('hCopy').textContent='コピー',1500);
+}
 function openHist(run){
   view={run,wave:1,ops:[],back:{sim,demo}};demo=true;bits=[];rings=[];beams=[];pops=[];
   const best=bestRun();
-  $('hRun').replaceChildren(...runs.map((q,i)=>{
-    const d=new Date(q.at),two=v=>String(v).padStart(2,'0');
-    return new Option((q===best?'★ ':'')+(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+(q.lives?'全波突破 バリア'+q.lives:q.wave+'波突破'),i);
-  }).reverse());
+  $('hRun').replaceChildren(...runs.map((q,i)=>new Option((q===best?'★ ':'')+runName(q),i)).reverse());
   $('hRun').value=runs.indexOf(run);
   $('over').hidden=true;$('hist').hidden=false;document.body.classList.add('viewing');document.querySelectorAll('#stage,footer').forEach(e=>e.inert=false);
   showWave(1);$('hNext').focus();
@@ -716,7 +735,7 @@ function showWave(n){
   $('hWave').innerHTML='第'+n+'波<small>終わったときのバリア '+sim.lives+'</small>';$('hPrev').disabled=n<=1;$('hNext').disabled=n>=max;
   const el=(tag,textContent)=>Object.assign(document.createElement(tag),{textContent});
   $('hOps').replaceChildren(...view.ops.map((o,i)=>{
-    const li=el('li','');li.append(el('b',i+1),TOWERS[o.k].name+(o.op==='build'?'を置く':o.op==='up'?'を'+(o.lv+1)+'段階目に強化':'を売る'),el('small',o.n?'開始'+Math.round(o.n/60)+'秒後':'開始前'));return li;
+    const li=el('li','');li.append(el('b',i+1),opText(o),el('small',opTime(o)));return li;
   }));
   if(!view.ops.length)$('hOps').append(Object.assign(el('li','この波では、何も変えていません。'),{className:'none'}));
   $('hOps').scrollTop=0;
@@ -727,7 +746,7 @@ function closeHist(){
 }
 $('bHist').onclick=()=>openHist(demo?bestRun():runs.at(-1));$('bHist').hidden=!runs.length;
 $('hRun').onchange=()=>{view.run=runs[$('hRun').value];showWave(1)};
-$('hPrev').onclick=()=>showWave(view.wave-1);$('hNext').onclick=()=>showWave(view.wave+1);$('hClose').onclick=closeHist;
+$('hPrev').onclick=()=>showWave(view.wave-1);$('hNext').onclick=()=>showWave(view.wave+1);$('hClose').onclick=closeHist;$('hCopy').onclick=copyRun;
 
 function attract(){
   sim=new Sim();sim.money=1e6;
