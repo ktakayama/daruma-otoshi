@@ -31,8 +31,9 @@ button:disabled{cursor:default;color:var(--dim)}
 @keyframes bump{40%{transform:scale(1.25)}}
 .stat b{transform-origin:0 50%}
 .tools{margin-left:auto;display:flex;gap:6px}
+.tools #bFast{min-width:5em}
 .tools button{min-width:44px;height:40px;padding:0 10px;font-size:14px;white-space:nowrap}
-.tools button[aria-pressed=true]{background:var(--ally);color:var(--bg);border-color:var(--ally)}
+.tools button:is([aria-pressed=true],.on){background:var(--ally);color:var(--bg);border-color:var(--ally)}
 
 #stage{position:relative;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
@@ -112,7 +113,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
     <p id="msg" role="status"></p>
     <div class="tools">
       <button id="bPause" aria-pressed="false">停止</button>
-      <button id="bFast" aria-pressed="false">2倍速</button>
+      <button id="bFast" title="押すたびに1倍、2倍、10倍と切り替わります（Fキー）">1倍速</button>
       <button id="bSound" aria-pressed="true">音</button>
     </div>
   </div>
@@ -289,7 +290,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('hoshi-mamori-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('hoshi-mamori-'+k,JSON.stringify(v))}catch{}}};
 const cv=$('cv'),g=cv.getContext('2d'),TAU=Math.PI*2;
 let S=1,OX=0,OY=0,tall=false,DPR=1;
-let sim,demo=true,paused=false,fast=false,cur=null,hover=null,armed=null,picked=null,time=0,shake=0,shown={};
+let sim,demo=true,paused=false,speed=1,cur=null,hover=null,armed=null,picked=null,time=0,shake=0,shown={};
 let bits=[],rings=[],beams=[],pops=[];
 
 /* ---- 音 ---- */
@@ -572,7 +573,7 @@ function up(){if(!picked)return;const c=sim.upCost(picked);if(sim.upgrade(picked
 function sell(){if(!picked)return;const v=sim.refund(picked);burst(picked.x,picked.y,TOWERS[picked.kind].color,10,2.5);sim.sell(picked);picked=null;sfx.sell();say('売って、エネルギーを'+v+'受け取りました。')}
 function go(){wake();if(demo||!sim.start())return;setPause(false);cur=null;banner('第'+sim.wave+'波');sfx.wave();say(sim.wave===1?'砲台は自動で撃ちます。防衛中でも、置いたり強化したりできます。':'第'+sim.wave+'波が来ます。')}
 function setPause(v){paused=v;$('bPause').setAttribute('aria-pressed',v);$('bPause').textContent=v?'再開':'停止'}
-function setFast(){fast=!fast;$('bFast').setAttribute('aria-pressed',fast)}
+function setFast(){speed={1:2,2:10,10:1}[speed];$('bFast').textContent=speed+'倍速';$('bFast').classList.toggle('on',speed>1)}
 function setSound(v){sound=v;store.set('sound',v);$('bSound').setAttribute('aria-pressed',v);$('bSound').textContent=v?'音':'消音'}
 
 cv.onpointerdown=e=>{if(e.button)return;press(toCell(e))};
@@ -628,7 +629,7 @@ function frame(now){
     time+=dt;acc+=dt;
     while(acc>=1/60){
       acc-=1/60;
-      for(let i=0;i<(fast&&!demo?2:1);i++){sim.step(1/60);for(const e of sim.ev.splice(0))play(e)}
+      for(let i=0;i<(demo?1:speed);i++){sim.step(1/60);for(const e of sim.ev.splice(0))play(e)}
       gridStep();fx(1/60);
     }
     if(demo&&sim.phase!=='wave')attract();
