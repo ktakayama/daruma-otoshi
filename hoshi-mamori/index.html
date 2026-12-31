@@ -61,6 +61,18 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
 #go:disabled{background:var(--panel);color:var(--dim);border-color:var(--line)}
 #next{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;font-size:12px;font-weight:700}
 
+#hist{grid-column:1/-1;display:grid;grid-template:44px 128px/minmax(0,320px) auto minmax(0,1fr) auto auto;gap:8px 10px;align-items:stretch}
+.viewing footer>:not(#hist){display:none}
+#hist button{min-width:52px;padding:0 12px}
+#hRun{grid-area:1/1;max-width:320px;font:inherit;font-size:14px;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:0 8px}
+#hPrev{grid-area:1/2}#hWave{grid-area:1/3;place-self:center;text-align:center;font-size:17px;line-height:1.25}#hNext{grid-area:1/4}#hClose{grid-area:1/5}
+#hWave small{display:block;font-size:12px;color:var(--dim)}
+#hOps{grid-area:2/1/3/-1;padding:0;list-style:none;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;font-size:14px}
+#hOps li{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border:1.5px solid var(--line);border-radius:99px;background:var(--panel);line-height:1.5}
+#hOps li b{min-width:22px;height:22px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:12px;line-height:22px;text-align:center}
+#hOps li small{color:var(--dim);font-size:12px}
+#hOps li.none{border:0;background:none;color:var(--dim)}
+
 .over{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:18px;padding:20px;text-align:center;background:#060b14a0;z-index:2;overflow:auto}
 .over h1,.over h2{font-weight:800;line-height:1.15;letter-spacing:.04em}
 .over h1{font-size:clamp(56px,14vw,116px);color:var(--bg);-webkit-text-stroke:.06em var(--ally);paint-order:stroke fill}
@@ -68,6 +80,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
 .over p{max-width:30em;text-wrap:balance;word-break:auto-phrase;font-size:16px}
 .over .best{color:var(--gold)}
 .over button{height:54px;padding:0 34px;font-size:18px;font-weight:800;background:var(--ally);color:var(--bg);border-color:var(--ally)}
+.over button.sub{height:44px;padding:0 22px;font-size:15px;background:var(--panel);color:var(--ink);border-color:var(--line)}
 
 @media (max-width:720px){
   .bar{gap:4px 14px;flex-wrap:wrap}
@@ -80,6 +93,11 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   .card span{font-size:12px}.card b{font-size:13px;line-height:1.3}
   #info button{padding:0 9px;font-size:13px}#info p{font-size:12px}
   #go{height:54px;font-size:16px}
+}
+@media (max-width:720px){
+  #hist{grid-template:40px 44px 132px/52px minmax(0,1fr) 52px;gap:6px}
+  #hRun{grid-area:1/1/2/3;max-width:none;font-size:13px}#hClose{grid-area:1/3}#hist button{min-width:0;padding:0 4px;font-size:13px}
+  #hPrev{grid-area:2/1}#hWave{grid-area:2/2;font-size:15px}#hNext{grid-area:2/3}#hOps{grid-area:3/1/4/-1;font-size:13px}
 }
 /* 横向きのスマホは高さが足りないので、操作欄を右側へ回す */
 @media (max-height:480px) and (orientation:landscape){
@@ -95,6 +113,11 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   #info{grid-template:minmax(0,1fr) 44px/1fr 1fr auto;gap:5px}#info p{grid-column:1/-1}
   #info button{padding:0 6px;font-size:12px;line-height:1.25}
   #go{height:52px;font-size:15px}
+  .viewing footer{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+  #hist{grid-template:36px 40px minmax(0,1fr)/44px minmax(0,1fr) 52px;gap:6px}
+  #hRun{grid-area:1/1/2/3;max-width:none;font-size:12px}#hClose{grid-area:1/3}#hist button{min-width:0;padding:0 4px;font-size:13px}
+  #hPrev{grid-area:2/1}#hWave{grid-area:2/2;font-size:14px}#hNext{grid-area:2/3}#hOps{grid-area:3/1/4/-1;font-size:12px}
+  .over button.sub{height:36px}
   .over{gap:10px}.over h1{font-size:60px}.over h2{font-size:32px}.over p{font-size:14px}.over button{height:44px}
 }
 @media (prefers-reduced-motion:reduce){.stat.bump b{animation:none}}
@@ -126,6 +149,14 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
       <button id="bClose">閉じる</button>
     </div>
   </div>
+  <div id="hist" hidden>
+    <select id="hRun" aria-label="見る対戦"></select>
+    <button id="hClose">閉じる</button>
+    <button id="hPrev" aria-label="前の波">◀</button>
+    <p id="hWave" role="status"></p>
+    <button id="hNext" aria-label="次の波">▶</button>
+    <ol id="hOps"></ol>
+  </div>
   <button id="go"><span id="goT"></span><span id="next"></span></button>
 </footer>
 <div class="over" id="over">
@@ -133,6 +164,7 @@ footer{border-top:1.5px solid var(--line);padding:8px 14px 12px;display:grid;gap
   <p id="oText">航路のそばに砲台を置いて、飛んでくる隕石や円盤から星を守ってください。全部で15波です。</p>
   <p class="best" id="oBest"></p>
   <button id="bStart">はじめる</button>
+  <button id="bHist" class="sub" hidden>手順の履歴を見る</button>
 </div>
 
 <script>
@@ -186,7 +218,8 @@ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(Math.hypot(x+.5-PLANET.x,y+.5-PLANET.
 const hpScale=w=>1+.16*(w-1)+.03*(w-1)**2;
 
 class Sim{
-  constructor(){Object.assign(this,{money:START,lives:LIVES,wave:0,phase:'build',towers:[],foes:[],shots:[],queue:[],ev:[],t:0,kills:0,seq:0})}
+  constructor(){Object.assign(this,{money:START,lives:LIVES,wave:0,phase:'build',towers:[],foes:[],shots:[],queue:[],ev:[],t:0,kills:0,seq:0,n:0,ids:0,ops:[],left:[]})}
+  note(op,t){const b=this.phase==='build';this.ops.push({w:this.wave+(b?1:0),n:b?0:this.n,op,k:t.kind,x:t.cx,y:t.cy,lv:t.lv,id:t.id})}
   at(x,y){return this.towers.find(t=>t.cx===x&&t.cy===y)}
   free(x,y){return x>=0&&y>=0&&x<W&&y<H&&!BLOCK.has(x+','+y)&&!this.at(x,y)}
   build(kind,x,y){
@@ -194,16 +227,21 @@ class Sim{
     if(this.money<c||!this.free(x,y))return null;
     this.money-=c;
     // 波がまだ来ていないあいだの置き間違いは、全額戻せるようにする
-    const t={kind,cx:x,cy:y,x:x+.5,y:y+.5,lv:0,cd:0,paid:c,fresh:this.phase==='build',ang:-Math.PI/2,kick:0};
-    this.towers.push(t);return t;
+    const t={kind,cx:x,cy:y,x:x+.5,y:y+.5,lv:0,cd:0,paid:c,fresh:this.phase==='build',ang:-Math.PI/2,kick:0,id:this.ids++};
+    this.towers.push(t);this.note('build',t);return t;
   }
   upCost(t){return t.lv<2?TOWERS[t.kind].cost[t.lv+1]:0}
-  upgrade(t){const c=this.upCost(t);if(!c||this.money<c)return false;this.money-=c;t.paid+=c;t.lv++;return true}
+  upgrade(t){const c=this.upCost(t);if(!c||this.money<c)return false;this.money-=c;t.paid+=c;t.lv++;this.note('up',t);return true}
   refund(t){return t.fresh?t.paid:Math.floor(t.paid*.7)}
-  sell(t){this.money+=this.refund(t);this.towers.splice(this.towers.indexOf(t),1)}
+  sell(t){
+    this.money+=this.refund(t);
+    // 全額戻る置き直しは、置かなかったのと同じなので手順から消す
+    if(t.fresh)this.ops=this.ops.filter(o=>o.id!==t.id);else this.note('sell',t);
+    this.towers.splice(this.towers.indexOf(t),1);
+  }
   start(){
     if(this.phase!=='build')return false;
-    this.wave++;this.phase='wave';this.t=0;
+    this.wave++;this.phase='wave';this.t=this.n=0;
     for(const t of this.towers)t.fresh=false;
     this.queue=PLAN[this.wave-1].flatMap(([k,n,gap,at])=>Array.from({length:n},(_,i)=>({k,at:at+i*gap}))).sort((a,b)=>a.at-b.at);
     return true;
@@ -229,7 +267,7 @@ class Sim{
   }
   step(dt){
     if(this.phase!=='wave')return;
-    this.t+=dt;
+    this.t+=dt;this.n++;
     while(this.queue.length&&this.queue[0].at<=this.t)this.spawn(this.queue.shift().k);
     for(const f of this.foes){
       f.slow=1;f.flash-=dt;
@@ -275,6 +313,7 @@ class Sim{
     }
     this.shots=this.shots.filter(s=>!s.done);
     this.foes=this.foes.filter(f=>f.hp>0);
+    if(this.lives<=0||!this.queue.length&&!this.foes.length)this.left.push(this.lives);
     if(this.lives<=0){this.phase='lost';this.ev.push({t:'lost'})}
     else if(!this.queue.length&&!this.foes.length){
       this.shots=[];
@@ -282,6 +321,12 @@ class Sim{
       else{const b=35+this.wave*5;this.money+=b;this.phase='build';this.ev.push({t:'clear',bonus:b})}
     }
   }
+}
+// 記録した手順から、第n波が終わった時点の配置を組み立てる
+function layout(run,n){
+  const m=new Map();
+  for(const o of run.ops)if(o.w<=n){if(o.op==='sell')m.delete(o.id);else m.set(o.id,o)}
+  return[...m.values()].map(o=>({kind:o.k,cx:o.x,cy:o.y,x:o.x+.5,y:o.y+.5,lv:o.lv,ang:-Math.PI/2,kick:0,id:o.id}));
 }
 /*END*/
 
@@ -291,6 +336,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('hoshi-mamori-'
 const cv=$('cv'),g=cv.getContext('2d'),TAU=Math.PI*2;
 let S=1,OX=0,OY=0,tall=false,DPR=1;
 let sim,demo=true,paused=false,speed=1,cur=null,hover=null,armed=null,picked=null,time=0,shake=0;
+let view=null,runs=store.get('runs',[]);
 let bits=[],rings=[],beams=[],pops=[];
 
 /* ---- 音 ---- */
@@ -364,10 +410,10 @@ function poly(c,pts,close=true){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0]
 const ngon=(n,r,a=0,rr)=>Array.from({length:n},(_,i)=>{const q=rr?rr[i%rr.length]*r:r;return[Math.cos(a+i/n*TAU)*q,Math.sin(a+i/n*TAU)*q]});
 const DARK='#081220';
 function drawTower(c,kind,lv,ang,kick,t){
-  const col=TOWERS[kind].color;c.lineJoin=c.lineCap='round';
+  const col=TOWERS[kind].color,base=c.globalAlpha;c.lineJoin=c.lineCap='round';
   if(kind==='grav'){
-    for(let i=0;i<3;i++){const k=1-((t*.5+i/3)%1);c.globalAlpha=Math.min(1,(1-k)*2);c.beginPath();c.arc(0,0,.1+k*.32,0,TAU);neon(c,col,.035)}
-    c.globalAlpha=1;c.beginPath();c.arc(0,0,.1,0,TAU);neon(c,col,.05,col);
+    for(let i=0;i<3;i++){const k=1-((t*.5+i/3)%1);c.globalAlpha=base*Math.min(1,(1-k)*2);c.beginPath();c.arc(0,0,.1+k*.32,0,TAU);neon(c,col,.035)}
+    c.globalAlpha=base;c.beginPath();c.arc(0,0,.1,0,TAU);neon(c,col,.05,col);
   }else{
     poly(c,kind==='pulse'?ngon(6,.36,0):kind==='nova'?ngon(4,.42,Math.PI/4):ngon(3,.42,ang));neon(c,col,.045,DARK);
     c.save();c.rotate(ang);c.translate(-kick*.09,0);
@@ -450,7 +496,7 @@ function draw(){
     if(cur){const p=.6+.4*Math.sin(time*6);g.globalAlpha=calm.matches?1:p;cellBox(cur.x,cur.y,'#ffe14d',.07);g.globalAlpha=1}
   }
   drawPlanet();
-  for(const t of sim.towers){g.save();g.translate(t.x,t.y);drawTower(g,t.kind,t.lv,t.ang,t.kick,calm.matches?.4:time);g.restore()}
+  for(const t of sim.towers){g.save();g.translate(t.x,t.y);if(view&&!view.ops.some(o=>o.id===t.id))g.globalAlpha=.4;drawTower(g,t.kind,t.lv,t.ang,t.kick,calm.matches?.4:time);g.restore()}
   for(const f of sim.foes){
     g.save();g.translate(f.x,f.y);const q=f.F.fly?[PLANET.x,PLANET.y]:posAt(Math.min(LEN,f.d+.05));
     // 円盤は入れ替えで横倒しになるので、上下を戻す
@@ -476,8 +522,19 @@ function draw(){
     const[X,Y]=toScreen(t.x,t.y),q=Math.max(4.5,S*.13);poly(g,[[X+S*.34,Y-S*.34-q],[X+S*.34+q,Y-S*.34+q*.7],[X+S*.34-q,Y-S*.34+q*.7]]);
     g.lineJoin='round';g.strokeStyle='#060b14';g.lineWidth=4;g.stroke();g.fillStyle='#ffe14d';g.fill();
   }
+  if(view)drawMarks();
   for(const p of pops){const[X,Y]=toScreen(p.x,p.y);g.globalAlpha=Math.min(1,p.a*2);g.font='800 '+Math.max(12,S*.3)+'px "Hiragino Sans",sans-serif';g.fillStyle=p.c;g.fillText(p.s,X,Y-(1-p.a)*S*.6-S*.3)}
   g.globalAlpha=1;
+}
+function drawMarks(){
+  const at=new Map();view.ops.forEach((o,i)=>{const k=o.x+','+o.y;at.set(k,[...at.get(k)||[],i+1]);
+    if(o.op==='sell'){const[X,Y]=toScreen(o.x+.5,o.y+.5),q=S*.25;g.beginPath();for(const s of[1,-1]){g.moveTo(X-q,Y-q*s);g.lineTo(X+q,Y+q*s)}g.strokeStyle='#ff6a6a';g.lineWidth=3;g.stroke()}});
+  const h=Math.max(13,S*.3);g.font='800 '+h*.78+'px "Hiragino Sans",sans-serif';g.textBaseline='middle';
+  for(const[k,n]of at){
+    const[x,y]=k.split(',').map(Number),[X,Y]=toScreen(x+.5,y+.5),s=n.join('・'),w=Math.max(h,g.measureText(s).width+h*.5);
+    g.beginPath();g.roundRect(X-w/2,Y-S*.4-h/2,w,h,h/2);g.fillStyle='#e6f3ff';g.fill();g.strokeStyle='#060b14';g.lineWidth=2;g.stroke();g.fillStyle='#060b14';g.fillText(s,X,Y-S*.4+h*.04);
+  }
+  g.textBaseline='alphabetic';
 }
 const toScreen=(x,y)=>tall?[OX+y*S,OY+x*S]:[OX+x*S,OY+y*S];
 function toCell(e){const r=cv.getBoundingClientRect(),X=(e.clientX-r.left-OX)/S,Y=(e.clientY-r.top-OY)/S,x=Math.floor(tall?Y:X),y=Math.floor(tall?X:Y);return x>=0&&y>=0&&x<W&&y<H?{x,y}:null}
@@ -596,6 +653,11 @@ cv.onpointerleave=()=>{hover=null};
 $('bUp').onclick=up;$('bSell').onclick=sell;$('bClose').onclick=()=>{picked=null;if(sim.phase==='build')guide()};
 $('go').onclick=go;$('bPause').onclick=()=>{if(!demo)setPause(!paused)};$('bFast').onclick=setFast;$('bSound').onclick=()=>{setSound(!sound);wake()};
 addEventListener('keydown',e=>{
+  if(view){
+    if(e.target===$('hRun'))return;
+    if(e.key==='ArrowLeft')showWave(view.wave-1);else if(e.key==='ArrowRight')showWave(view.wave+1);else if(e.key==='Escape')closeHist();
+    return;
+  }
   if(demo||e.ctrlKey||e.metaKey||e.altKey)return;
   const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(m){
@@ -619,6 +681,10 @@ function begin(){
 }
 function finish(won){
   const rec={wave:won?WAVES:sim.wave-1,lives:won?sim.lives:0},old=store.get('best',null),isNew=rec.wave>0&&better(rec,old);if(isNew)store.set('best',rec);
+  runs.push({at:Date.now(),wave:rec.wave,lives:rec.lives,ops:sim.ops,left:sim.left});
+  // 古いものから捨てるが、いちばん良い回は残す
+  if(runs.length>20)runs.splice(runs[0]===bestRun()?1:0,1);
+  store.set('runs',runs);
   armed=cur=picked=null;won?sfx.won():sfx.lost();
   if(won&&!calm.matches)for(let i=0;i<6;i++)setTimeout(()=>{const x=2+Math.random()*12,y=1+Math.random()*8,c=['#5ef2ff','#ffe14d','#7dff8a','#b99bff'][i%4];burst(x,y,c,40,5);rings.push({x,y,r:2,a:1,c});push(x,y,.2,3)},i*260);
   if(!won){burst(PLANET.x,PLANET.y,'#58b8ff',90,6);push(PLANET.x,PLANET.y,.4,7)}
@@ -626,10 +692,42 @@ function finish(won){
     $('oTitle').outerHTML='<h2 id="oTitle">'+(won?'星を守りきりました':'バリアが尽きました')+'</h2>';
     $('oText').textContent=(won?'全15波を、バリア'+sim.lives+'枚を残して突破しました。':'第'+sim.wave+'波で力尽きました。')+'撃ち落とした数は'+sim.kills+'です。';
     $('oBest').textContent=(isNew?'記録更新！ ':'')+bestText(store.get('best',isNew?rec:old));
-    $('bStart').textContent='もう一度';$('over').hidden=false;document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);$('bStart').focus();
+    $('bStart').textContent='もう一度';$('bHist').hidden=false;$('over').hidden=false;document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);$('bStart').focus();
   },won?2000:1500);
 }
 $('bStart').onclick=begin;
+
+/* ---- 手順の履歴 ---- */
+const bestRun=()=>runs.reduce((a,b)=>better(b,a)?b:a,null);
+function openHist(run){
+  view={run,wave:1,ops:[],back:{sim,demo}};demo=true;bits=[];rings=[];beams=[];pops=[];
+  const best=bestRun();
+  $('hRun').replaceChildren(...runs.map((q,i)=>{
+    const d=new Date(q.at),two=v=>String(v).padStart(2,'0');
+    return new Option((q===best?'★ ':'')+(d.getMonth()+1)+'/'+d.getDate()+' '+two(d.getHours())+':'+two(d.getMinutes())+' '+(q.lives?'全波突破 バリア'+q.lives:q.wave+'波突破'),i);
+  }).reverse());
+  $('hRun').value=runs.indexOf(run);
+  $('over').hidden=true;$('hist').hidden=false;document.body.classList.add('viewing');document.querySelectorAll('#stage,footer').forEach(e=>e.inert=false);
+  showWave(1);$('hNext').focus();
+}
+function showWave(n){
+  const{run}=view,max=run.left.length;view.wave=n=Math.max(1,Math.min(max,n));view.ops=run.ops.filter(o=>o.w===n);
+  sim=new Sim();sim.towers=layout(run,n);sim.wave=n;sim.lives=run.left[n-1];
+  $('hWave').innerHTML='第'+n+'波<small>終わったときのバリア '+sim.lives+'</small>';$('hPrev').disabled=n<=1;$('hNext').disabled=n>=max;
+  const el=(tag,textContent)=>Object.assign(document.createElement(tag),{textContent});
+  $('hOps').replaceChildren(...view.ops.map((o,i)=>{
+    const li=el('li','');li.append(el('b',i+1),TOWERS[o.k].name+(o.op==='build'?'を置く':o.op==='up'?'を'+(o.lv+1)+'段階目に強化':'を売る'),el('small',o.n?'開始'+Math.round(o.n/60)+'秒後':'開始前'));return li;
+  }));
+  if(!view.ops.length)$('hOps').append(Object.assign(el('li','この波では、何も変えていません。'),{className:'none'}));
+  $('hOps').scrollTop=0;
+}
+function closeHist(){
+  ({sim,demo}=view.back);view=null;$('hist').hidden=true;document.body.classList.remove('viewing');
+  document.querySelectorAll('#stage,footer').forEach(e=>e.inert=true);$('over').hidden=false;$('bHist').focus();
+}
+$('bHist').onclick=()=>openHist(demo?bestRun():runs.at(-1));$('bHist').hidden=!runs.length;
+$('hRun').onchange=()=>{view.run=runs[$('hRun').value];showWave(1)};
+$('hPrev').onclick=()=>showWave(view.wave-1);$('hNext').onclick=()=>showWave(view.wave+1);$('hClose').onclick=closeHist;
 
 function attract(){
   sim=new Sim();sim.money=1e6;
@@ -646,7 +744,7 @@ function frame(now){
       for(let i=0;i<(demo?1:speed);i++){sim.step(1/60);for(const e of sim.ev.splice(0))play(e)}
       gridStep();fx(1/60);
     }
-    if(demo&&sim.phase!=='wave')attract();
+    if(demo&&!view&&sim.phase!=='wave')attract();
   }
   ui();draw();requestAnimationFrame(frame);
 }
